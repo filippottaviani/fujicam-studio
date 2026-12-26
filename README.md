@@ -7,6 +7,8 @@
 
 Built with **Rust**, **Tauri v2**, **React 19 / TypeScript**, and **`wgpu`**, it combines native USB-C PTP Live View streaming, a real-time **1080p 16:9 GPU pipeline** (Catmull-Rom + **AMD CAS** sharpening), **17 built-in Fujifilm-inspired 3D LUTs** (plus custom `.cube` files), **Focus Assist**, local **Photo/Video capture with timer**, optional **Wi-Fi PTP/IP** and **Micro-HDMI / UVC** support, and a virtual camera output for OBS, Discord, Zoom, Meet, and Teams.
 
+![FujiCam Studio — Bento UI, GPU Pipeline & 17 Fujifilm 3D LUTs](docs/assets/screenshot.png)
+
 ## Key Features
 
 - **Native USB-C PTP Live View (`libusb` / `WinUSB`)**
