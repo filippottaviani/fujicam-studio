@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../../../target/release/fujicam_dshow.dll": "fujicam_dshow.dll",
+      "../../../scripts/register-vcam.ps1": "scripts/register-vcam.ps1",
+      "../../../scripts/unregister-vcam.ps1": "scripts/unregister-vcam.ps1"
+    }
+  }
+}

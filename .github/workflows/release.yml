@@ -26,12 +26,12 @@ jobs:
 
       - name: Build Windows binaries
         run: |
-          cargo build --release -p fujicam-studio --features fujicam-ptp/libusb-vendored
-          cargo build --release -p fujicam-cli --features fujicam-ptp/libusb-vendored
           cargo build --release -p fujicam-dshow
+          cargo build --release -p fujicam-cli --features fujicam-ptp/libusb-vendored
+          cargo build --release -p fujicam-studio --features fujicam-ptp/libusb-vendored
 
       - name: Build native Tauri installers (Windows MSI/NSIS)
-        run: npx --yes @tauri-apps/cli@2 build -- --features fujicam-ptp/libusb-vendored
+        run: npx --yes @tauri-apps/cli@2 build --config src-tauri/tauri.windows.conf.json -- --features fujicam-ptp/libusb-vendored
         working-directory: apps/desktop
 
       - name: Package Windows standalone archive
