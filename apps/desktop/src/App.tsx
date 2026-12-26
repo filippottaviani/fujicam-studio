@@ -41,22 +41,6 @@ export function App() {
     return () => clearInterval(timer);
   }, []);
 
-  if (!data) {
-    return (
-      <main
-        style={{
-          blockSize: "100dvh",
-          display: "grid",
-          placeItems: "center",
-          fontFamily: "var(--font-mono)",
-          color: "var(--text-secondary)",
-        }}
-      >
-        Avvio motore GPU FujiCam Studio...
-      </main>
-    );
-  }
-
   const handleSettingsChange = useCallback((next: RenderSettings) => {
     setData((prev) => (prev ? { ...prev, settings: next } : prev));
     void pushRenderSettings(next);
@@ -103,6 +87,22 @@ export function App() {
     },
     []
   );
+
+  if (!data) {
+    return (
+      <main
+        style={{
+          blockSize: "100dvh",
+          display: "grid",
+          placeItems: "center",
+          fontFamily: "var(--font-mono)",
+          color: "var(--text-secondary)",
+        }}
+      >
+        Avvio motore GPU FujiCam Studio...
+      </main>
+    );
+  }
 
   const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
     let nextIdx = idx;
