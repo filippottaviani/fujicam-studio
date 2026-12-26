@@ -66,6 +66,10 @@ jobs:
         if: matrix.os != 'windows-latest'
         run: cargo check -p fujicam-ptp --features libusb
 
+      - name: Check Windows libusb-vendored PTP feature
+        if: matrix.os == 'windows-latest'
+        run: cargo check -p fujicam-cli --features fujicam-ptp/libusb-vendored
+
       - name: Build Windows DirectShow Virtual Camera DLL
         if: matrix.os == 'windows-latest'
         run: cargo build --release -p fujicam-dshow

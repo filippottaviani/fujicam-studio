@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a crash, freeze, USB issue, or UI bug
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Camera model, firmware & connection mode
+      placeholder: "e.g. X-T30 FW 2.01 via USB-C X WEBCAM (WinUSB)"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open FujiCam Studio\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      render: text

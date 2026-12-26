@@ -1,0 +1,47 @@
+name: Camera Compatibility Report
+description: Submit a fujicam-cli probe dump for a Fujifilm X-Series or GFX camera
+title: "[Camera] <Model> (FW <version>)"
+labels: ["camera-report"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Camera model & firmware
+      placeholder: "e.g. FUJIFILM X-T30 II, FW 2.02"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport tested
+      options:
+        - USB-C (libusb / WinUSB)
+        - USB-C (Windows WPD)
+        - Wi-Fi PTP/IP
+        - Micro-HDMI / UVC capture card
+    validations:
+      required: true
+  - type: textarea
+    id: probe_json
+    attributes:
+      label: Output of `fujicam-cli probe --json`
+      description: Please remove your camera serial number before submitting if you prefer to keep it private.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Live View FPS & notes
+      placeholder: "Resolution, measured FPS, battery readout, any errors or quirks..."

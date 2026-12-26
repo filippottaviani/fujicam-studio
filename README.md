@@ -1,33 +1,116 @@
 # FujiCam Studio
 
-**FujiCam Studio** è un client desktop open-source ad alte prestazioni per utilizzare la **Fujifilm X-T30** (e le altre fotocamere Fujifilm Serie X) come webcam professionale e studio di color grading in tempo reale su PC.
+**FujiCam Studio** is an open-source, cross-platform desktop client for using the **Fujifilm X-T30** (and other X-Series cameras) as a high-quality webcam, live color-grading monitor, and local capture studio — going far beyond the official *FUJIFILM X Webcam 2* app.
 
-Progettato per superare le pesanti limitazioni dell'applicazione ufficiale *FUJIFILM X Webcam 2*, FujiCam Studio combina acquisizione **USB-C PTP Zero-Zadig** (tramite API native Windows Portable Devices), una **pipeline GPU `wgpu` a 1080p 16:9** con upscaling **Lanczos3 + AMD CAS**, motore **3D LUT `.cube`** in tempo reale, gestione **Film Recipes (`C1`–`C7`)**, controllo ibrido **Wi-Fi PTP/IP + HDMI UVC** e una **Virtual Camera DirectShow a 64-bit** resiliente con frame di Standby automatico.
+Built with **Rust**, **Tauri v2**, **React 19 / TypeScript**, and **`wgpu`**, it combines native USB-C PTP Live View streaming, a real-time **1080p 16:9 GPU pipeline** (Catmull-Rom + **AMD CAS** sharpening), **17 built-in Fujifilm-inspired 3D LUTs** (plus custom `.cube` files), **Focus Assist**, local **Photo/Video capture with timer**, optional **Wi-Fi PTP/IP** and **Micro-HDMI / UVC** support, and a virtual camera output for OBS, Discord, Zoom, Meet, and Teams.
 
-## Caratteristiche Principali
+## Key Features
 
-- **Zero-Zadig USB-C Plug & Play**: comunica direttamente tramite lo stack nativo Windows WPD (`IPortableDevice` + `WPD_COMMAND_MTP_EXT`), senza sostituire i driver di sistema della fotocamera.
-- **Smart Framing 16:9 & GPU Upscaling**: elimina le bande nere 4:3 del live-view nativo X-T30 con crop 16:9 fluido, zoom digitale (`1.0x–2.5x`), pan interattivo nel mirino, filtro **Lanczos3** e **AMD Contrast Adaptive Sharpening (CAS)** a 1080p (`< 1 ms` su GPU).
-- **Color Grading & 3D LUT `.cube` Real-Time**: applica LUT 3D hardware (inclusi profili ispirati a *Classic Neg*, *Eterna Cinema*, *Classic Chrome* e *Acros*) oltre a controlli parametrici di Temperatura/Tinta WB, Esposizione (EV), Contrasto, Alte Luci, Ombre e Saturazione.
-- **Virtual Camera Moderna (`FujiCam Virtual Camera`)**: compatibile con OBS Studio, Discord, Zoom, Microsoft Teams, Chrome e Google Meet; in caso di spegnimento camera o cambio batteria mantiene attiva la chiamata mostrando una schermata *Standby / Reconnecting*.
-- **Controllo Ibrido & Recipe Studio**: ispezione dinamica di tutte le proprietà PTP sbloccabili via USB, modulo opzionale **Wi-Fi PTP/IP** (`55740`/`55742`) per regolare parametri bloccati via USB dal firmware X-T30, supporto a capture card **Micro-HDMI UVC** e backup/editor degli slot **`C1`–`C7`**.
+- **Native USB-C PTP Live View (`libusb` / `WinUSB`)**
+  - Verified on real **FUJIFILM X-T30 (Gen 1, FW 2.01)** at **`1024×768 @ 11.7 FPS`** unique frames (full native USB Live View resolution — far cleaner than cropped defaults).
+  - Automatic frame refresh loop (`0x1018` / `0x101C` → `0x1009`), live battery readout (`0xD36B`), and clean `Drop` shutdown so the camera never hangs.
+  - Native `libusb` support on **Linux** and **macOS**; **WinUSB** via Zadig on **Windows** (with Windows WPD fallback for read-only inspection).
+- **Real-Time GPU Pipeline (`wgpu` / WGSL)**
+  - **Smart 4:3 → 16:9 Framing** with zero black bars, interactive drag-to-pan, scroll-to-zoom, mirror/flip, **Catmull-Rom bicubic upscaling**, and **AMD FidelityFX CAS** sharpening.
+  - **17 Built-in 3D LUTs (`33×33×33`)** inspired by modern & classic Fujifilm film simulations:
+    - *X-Trans V / New:* **REALA ACE**, **Nostalgic Neg Amber**
+    - *Fujifilm Heritage:* **Classic Neg (Superia)**, **Classic Chrome**
+    - *Cinema:* **Eterna**, **Eterna Bleach Bypass**, **F-Log2 → Rec.709 Base**
+    - *Classic & Portrait:* **PROVIA**, **Velvia**, **ASTIA**, **PRO Neg. Hi**, **PRO Neg. Std**
+    - *Monochrome:* **Acros + Red / Yellow / Green Filter**, **Sepia Heritage**
+    - Plus **custom `.cube` LUT loader** from disk and parametric grading (EV, WB Temp/Tint, Contrast, Highlights, Shadows, Saturation, Vignette).
+- **Focus Assist (Preview-Only)**
+  - GPU-accelerated **Focus Peaking** (`P`) and interactive **2.5× Focus Check Loupe** (`F`) — click/drag inside the viewfinder to inspect sharpness without affecting the Virtual Camera output.
+- **Local Capture with Countdown Timer**
+  - **Take Photo** (lossless 1080p graded **PNG**) and **Record Video** (graded **AVI MJPEG** with `idx1` index) directly to `Pictures/FujiCam Studio/`, with **`0s` / `3s` / `10s`** countdown timer, shutter flash, persistent save status, and one-click folder open.
+- **Multiple Video Sources**
+  - **USB-C PTP** (X-T30 native `X WEBCAM` mode)
+  - **Micro-HDMI / UVC Capture Cards** (Windows Media Foundation reader — unlocks **1080p @ 30/60 FPS**!)
+  - **Wi-Fi PTP/IP** (`:55740` command / `:55742` MJPEG live view + experimental `0xD208` AF-S trigger)
+  - **Built-in 4:3 Calibration Chart** & **Mock X-T30** mode for developing and testing without hardware.
+- **Virtual Camera**
+  - **Windows:** 64-bit DirectShow COM filter (`fujicam_dshow.dll`) with lock-free Triple-Buffer shared memory & Standby/Reconnecting slate.
+  - **Linux:** `v4l2loopback` YUYV writer (`/dev/video10`).
+  - **macOS:** POSIX shared memory triple-buffer (`/tmp/fujicam_studio_video.shm`).
 
-## Architettura del Repository
+## Camera Setup (Fujifilm X-T30)
 
-- `crates/fujicam-ptp`: implementazione ISO 15740 PTP + estensioni vendor Fujifilm (`0x04CB`), trasporti Windows WPD, Wi-Fi PTP/IP, Mock X-T30 e gestore ricette `C1`–`C7`.
-- `crates/fujicam-sources`: sorgenti video unificate (USB PTP Live View con decodifica SIMD `zune-jpeg`, UVC/HDMI capture e generatore `TestPattern` SMPTE).
-- `crates/fujicam-render`: motore GPU headless `wgpu` (shader WGSL per framing, Lanczos3, AMD CAS, color grading, 3D LUT `.cube`, istogramma e focus peaking).
-- `crates/fujicam-vcam`: protocollo IPC Shared Memory Triple-Buffer Win32 e gestione Virtual Camera.
-- `driver/windows-dshow`: filtro User-Mode DirectShow 64-bit (`fujicam_dshow.dll`).
-- `crates/fujicam-cli`: utility a riga di comando per hardware probe (`fujicam-cli probe`), benchmark stream e backup ricette.
-- `apps/desktop`: interfaccia grafica desktop **Tauri v2 + React + TypeScript** con System Tray e Viewfinder a bassa latenza.
+1. Turn on the camera and go to **`MENU → SET UP → CONNECTION SETTING → CONNECTION MODE`**.
+2. Select **`X WEBCAM`** for USB-C Live View (or **`USB RAW CONV. / BACKUP RESTORE`** for recipe backup experiments).
+3. For automatic continuous autofocus over USB, set the front focus selector to **`C` (AF-C)** and enable **`FACE/EYE DETECTION ON`**.
+4. **Windows only:** Bind the **`WinUSB`** driver to the `X-T30` interface (`04CB:02E3`) using [Zadig](https://zadig.akeo.ie/) so `libusb` can communicate directly with the camera. *(Linux/macOS do not need Zadig.)*
 
-## Configurazione Fotocamera (Fujifilm X-T30)
+## Known Limitations (X-T30 Gen 1, FW 2.01)
 
-1. Verifica che il firmware della X-T30 sia **>= 1.40** (accendi tenendo premuto `DISP/BACK`).
-2. Nel menu della fotocamera vai su `IMPOSTAZIONI (chiave inglese) -> IMPOSTAZ. CONNESSIONE -> MODALITÀ CONNESSIONE` e seleziona **`X WEBCAM`** (oppure `CONV. USB RAW / RIPR. BACKUP` per gestire le ricette `C1`–`C7`).
-3. Imposta la ghiera Drive su **`S`** (Scatto Singolo) e collega la camera al PC con un cavo **USB-C dati**.
+- **~11.7 FPS ceiling over USB-C:** The X-T30 firmware physically takes ~85 ms per `1024×768` JPEG frame in `X WEBCAM` mode. For `1080p @ 60 FPS`, use a **Micro-HDMI → USB (UVC) capture card**.
+- **No remote AF over USB `X WEBCAM`:** Hardware probing confirmed `0x500A`, `0xD1B8`, `0xD208`, `0xD209`, and `0xD21B` return `0x200A (DevicePropNotSupported)`. Use `AF-C` + Eye Detect on-body, or the **Focus Peaking / 2.5× Loupe** tools for manual focus.
+- **Windows 11 built-in Camera app:** Classic DirectShow filters work with **OBS Studio, Discord, Zoom, Chrome/Edge (Google Meet), Microsoft Teams, and Slack**. The UWP Windows 11 Camera app ignores DirectShow and requires Media Foundation (`MFCreateVirtualCamera`).
+- **Wi-Fi PTP/IP:** Connecting to the camera's 2.4 GHz hotspot disables internet unless your PC uses Ethernet.
 
-## Licenza
+See [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) for verified hardware details and other Fujifilm bodies.
 
-Distribuito sotto doppia licenza open-source **[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)**.
+## Build from Source
+
+### Prerequisites
+- **Rust** (stable toolchain) & **Cargo**
+- **Node.js 22+** & **npm**
+- **Windows:** MinGW-w64 (UCRT) or MSVC build tools + WebView2 runtime
+- **Linux:** `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libusb-1.0-0-dev pkg-config libgtk-3-dev`
+- **macOS:** `brew install libusb pkg-config`
+
+### Build & Run
+
+```bash
+# 1. Build the React frontend
+cd apps/desktop
+npm ci
+npm run build
+cd ../..
+
+# 2. Build the desktop app (with bundled libusb on Windows)
+cargo build --release -p fujicam-studio --features fujicam-ptp/libusb-vendored
+
+# 3. Build the Windows DirectShow Virtual Camera DLL (Windows only)
+cargo build --release -p fujicam-dshow
+
+# 4. Build the CLI diagnostic & probe tool
+cargo build --release -p fujicam-cli --features fujicam-ptp/libusb-vendored
+```
+
+Register the Virtual Camera on Windows (requires Administrator / UAC):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/register-vcam.ps1
+```
+
+On Linux, configure `v4l2loopback` and udev rules:
+
+```bash
+sudo ./scripts/setup-linux-vcam.sh
+```
+
+Run a quick diagnostic without hardware:
+
+```bash
+./target/release/fujicam-cli probe --mock
+```
+
+## Architecture
+
+| Path | Description |
+|---|---|
+| `crates/fujicam-ptp` | ISO 15740 PTP + Fujifilm vendor protocol (`0x04CB`), `libusb`/WinUSB, Windows WPD, Wi-Fi PTP/IP, C1–C7 recipe models, Mock X-T30 |
+| `crates/fujicam-sources` | Unified frame sources (`zune-jpeg` SIMD MJPEG decoder, Windows Media Foundation UVC/HDMI reader, calibration pattern) |
+| `crates/fujicam-render` | Headless `wgpu` compute pipeline (Catmull-Rom 16:9, AMD CAS, 3D LUT `.cube`, histogram, Focus Peaking, Zebras) |
+| `crates/fujicam-vcam` | Cross-platform virtual camera IPC (Win32 triple-buffer SHM, Linux `v4l2loopback`, macOS POSIX SHM) |
+| `driver/windows-dshow` | 64-bit Windows DirectShow COM filter (`fujicam_dshow.dll`) |
+| `crates/fujicam-cli` | CLI hardware probe, FPS benchmark, and recipe export |
+| `apps/desktop` | Tauri v2 + React 19 / TypeScript Bento desktop UI & local PNG/AVI recorder |
+
+## Contributing
+
+Contributions are welcome — especially **camera compatibility reports** from other Fujifilm X-Series and GFX owners! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request.
+
+## License
+
+Dual-licensed under **[MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE)**.

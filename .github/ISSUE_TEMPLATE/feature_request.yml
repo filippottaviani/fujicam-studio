@@ -1,0 +1,22 @@
+name: Feature Request
+description: Suggest a new LUT, camera control, workflow, or platform feature
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: input
+    id: cameras
+    attributes:
+      label: Affected camera models (if any)
+      placeholder: "e.g. All X-Series / X-T30 / X-T5"
