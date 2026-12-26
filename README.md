@@ -1,5 +1,8 @@
 # FujiCam Studio
 
+[![CI](https://github.com/filippottaviani/fujicam-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/filippottaviani/fujicam-studio/actions/workflows/ci.yml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
+
 **FujiCam Studio** is an open-source, cross-platform desktop client for using the **Fujifilm X-T30** (and other X-Series cameras) as a high-quality webcam, live color-grading monitor, and local capture studio — going far beyond the official *FUJIFILM X Webcam 2* app.
 
 Built with **Rust**, **Tauri v2**, **React 19 / TypeScript**, and **`wgpu`**, it combines native USB-C PTP Live View streaming, a real-time **1080p 16:9 GPU pipeline** (Catmull-Rom + **AMD CAS** sharpening), **17 built-in Fujifilm-inspired 3D LUTs** (plus custom `.cube` files), **Focus Assist**, local **Photo/Video capture with timer**, optional **Wi-Fi PTP/IP** and **Micro-HDMI / UVC** support, and a virtual camera output for OBS, Discord, Zoom, Meet, and Teams.

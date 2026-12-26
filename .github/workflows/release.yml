@@ -1,0 +1,143 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Build frontend
+        run: npm --prefix apps/desktop ci && npm --prefix apps/desktop run build
+
+      - name: Build Windows binaries
+        run: |
+          cargo build --release -p fujicam-studio --features fujicam-ptp/libusb-vendored
+          cargo build --release -p fujicam-cli --features fujicam-ptp/libusb-vendored
+          cargo build --release -p fujicam-dshow
+
+      - name: Package Windows release archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-release/scripts | Out-Null
+          Copy-Item target/release/fujicam-studio.exe dist-release/
+          Copy-Item target/release/fujicam-cli.exe dist-release/
+          Copy-Item target/release/fujicam_dshow.dll dist-release/
+          if (Test-Path target/release/WebView2Loader.dll) {
+            Copy-Item target/release/WebView2Loader.dll dist-release/
+          }
+          Copy-Item scripts/register-vcam.ps1, scripts/unregister-vcam.ps1 dist-release/scripts/
+          Compress-Archive -Path dist-release/* -DestinationPath fujicam-studio-windows-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: fujicam-studio-windows-x64.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libusb-1.0-0-dev \
+            pkg-config \
+            libgtk-3-dev
+
+      - name: Build frontend
+        run: npm --prefix apps/desktop ci && npm --prefix apps/desktop run build
+
+      - name: Build Linux binaries
+        run: |
+          cargo build --release -p fujicam-studio --features fujicam-ptp/libusb
+          cargo build --release -p fujicam-cli --features fujicam-ptp/libusb
+
+      - name: Package Linux release archive
+        run: |
+          mkdir -p dist-release/scripts
+          cp target/release/fujicam-studio target/release/fujicam-cli dist-release/
+          cp scripts/setup-linux-vcam.sh dist-release/scripts/
+          tar -czf fujicam-studio-linux-x64.tar.gz -C dist-release .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: fujicam-studio-linux-x64.tar.gz
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install macOS dependencies
+        run: brew install libusb pkg-config
+
+      - name: Build frontend
+        run: npm --prefix apps/desktop ci && npm --prefix apps/desktop run build
+
+      - name: Build macOS binaries
+        run: |
+          cargo build --release -p fujicam-studio --features fujicam-ptp/libusb
+          cargo build --release -p fujicam-cli --features fujicam-ptp/libusb
+
+      - name: Package macOS release archive
+        run: |
+          mkdir -p dist-release/scripts
+          cp target/release/fujicam-studio target/release/fujicam-cli dist-release/
+          cp scripts/setup-macos.sh dist-release/scripts/
+          tar -czf fujicam-studio-macos-arm64.tar.gz -C dist-release .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: fujicam-studio-macos-arm64.tar.gz
+
+  publish-release:
+    needs: [build-windows, build-linux, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/*.zip
+            artifacts/*.tar.gz
