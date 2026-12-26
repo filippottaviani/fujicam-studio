@@ -1,0 +1,31 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+
+# Node / Tauri Frontend
+node_modules/
+apps/desktop/dist/
+apps/desktop/.vite/
+
+# Build & Debug Artifacts
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.so
+*.dylib
+*.log
+
+# Local User Configs & Captures
+/captures/
+*.raf
+*.DAT
+.env
+.env.*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/

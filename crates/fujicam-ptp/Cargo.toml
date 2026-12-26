@@ -1,0 +1,26 @@
+[package]
+name = "fujicam-ptp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+libusb = ["dep:rusb"]
+libusb-vendored = ["libusb", "rusb/vendored"]
+
+[dependencies]
+thiserror.workspace = true
+tracing.workspace = true
+serde.workspace = true
+byteorder.workspace = true
+parking_lot.workspace = true
+rusb = { version = "0.9", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+zune-jpeg.workspace = true
+
