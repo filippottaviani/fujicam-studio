@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64};
+#[cfg(windows)]
+use std::sync::atomic::Ordering;
 use thiserror::Error;
 
 #[cfg(windows)]

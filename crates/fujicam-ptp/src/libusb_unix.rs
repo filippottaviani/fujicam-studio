@@ -80,7 +80,7 @@ pub fn open_unix_usb_transport(
     #[cfg(feature = "libusb")]
     {
         let transport = libusb_impl::LibusbPtpTransport::open(device_id)?;
-        return Ok(std::sync::Arc::new(transport));
+        Ok(std::sync::Arc::new(transport))
     }
     #[cfg(not(feature = "libusb"))]
     {
