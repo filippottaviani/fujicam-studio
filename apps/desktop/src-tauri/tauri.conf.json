@@ -28,9 +28,19 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Video",
+    "shortDescription": "Open-source webcam, GPU color grading, and 3D LUT studio for Fujifilm X-Series cameras.",
+    "longDescription": "FujiCam Studio connects Fujifilm X-T30 and X-Series cameras over USB-C PTP, Wi-Fi PTP/IP, or HDMI/UVC capture cards with a real-time wgpu 16:9 pipeline, 17 Fujifilm-inspired 3D LUTs, AMD CAS sharpening, Focus Assist, local photo/video recording, and virtual camera output.",
     "icon": [
       "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
   }
 }

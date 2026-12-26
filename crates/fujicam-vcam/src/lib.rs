@@ -3,6 +3,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use thiserror::Error;
 
+#[cfg(windows)]
+pub mod mf_vcam_windows;
 #[cfg(target_os = "macos")]
 pub mod shm_macos;
 #[cfg(target_os = "linux")]
