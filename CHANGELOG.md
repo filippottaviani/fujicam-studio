@@ -2,16 +2,20 @@
 
 All notable changes to **FujiCam Studio** will be documented in this file.
 
-## [0.1.1] - 2026-12-26
+## [0.2.0] - 2026-12-27
 
 ### Added
-- Native Windows installer bundling (`tauri.windows.conf.json`) including `fujicam_dshow.dll` and Virtual Camera registration scripts.
-- Windows 11 Media Foundation Virtual Camera (`MFCreateVirtualCamera`) runtime capability probe in `fujicam-vcam`.
-- High-resolution app icons (`128x128.png`, `128x128@2x.png`) for cross-platform installers.
-- Screenshot and badges in `README.md`.
+- **SD Card Photo / RAW / Video Downloader over PTP / `WinUSB`:** browse and download `JPG`, `RAF`, `MOV`, and `MP4` directly from the camera in `USB CARD READER` mode without switching Windows drivers back to MTP.
+- **Cached JPEG Thumbnail Previews (`GetThumb 0x100A`):** fast in-memory cached previews in the `SD Card` tab.
+- **Live Download Progress Bar & Cancel:** shows current file name, file count, percentage, and MB transferred with clean cancellation support.
+- **Cross-Platform Media Folder Fallback:** automatically falls back from `Pictures/FujiCam Studio` → `OneDrive/Pictures/FujiCam Studio` → `Downloads/FujiCam Studio` when Windows Controlled Folder Access or OneDrive blocks `Pictures`.
+- **Native Windows Installer Bundling:** `tauri.windows.conf.json` bundles `fujicam_dshow.dll` and Virtual Camera registration scripts inside MSI/NSIS installers.
+- **Windows 11 Media Foundation Probe:** runtime `MFCreateVirtualCamera` detection module (`mf_vcam_windows.rs`).
 
 ### Fixed
-- **Black screen on startup:** moved `useCallback` hooks before the early `if (!data) return` in `App.tsx` to satisfy React Rules of Hooks.
+- **SD Download Stall & UI Freeze:** eliminated full SD card rescans per file (`download_sd_file`), stopped background thumbnail polling when downloading starts, moved USB SD transfers to `spawn_blocking`, and reused a 256 KB bulk read buffer with a 5000 ms data timeout.
+- **Black Screen on Startup:** moved `useCallback` hooks before the early `if (!data) return` in `App.tsx`.
+- **Linux / macOS CI:** resolved Unix-only unused imports and `clippy::needless_return` warnings.
 
 ## [0.1.0] - 2026-12-26
 

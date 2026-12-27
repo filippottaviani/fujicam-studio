@@ -27,7 +27,10 @@ Built with **Rust**, **Tauri v2**, **React 19 / TypeScript**, and **`wgpu`**, it
 - **Focus Assist (Preview-Only)**
   - GPU-accelerated **Focus Peaking** (`P`) and interactive **2.5× Focus Check Loupe** (`F`) — click/drag inside the viewfinder to inspect sharpness without affecting the Virtual Camera output.
 - **Local Capture with Countdown Timer**
-  - **Take Photo** (lossless 1080p graded **PNG**) and **Record Video** (graded **AVI MJPEG** with `idx1` index) directly to `Pictures/FujiCam Studio/`, with **`0s` / `3s` / `10s`** countdown timer, shutter flash, persistent save status, and one-click folder open.
+  - **Take Photo** (lossless 1080p graded **PNG**) and **Record Video** (graded **AVI MJPEG** with `idx1` index) directly to `Pictures/FujiCam Studio/` (with automatic fallback to `OneDrive/Pictures` or `Downloads` on protected Windows setups), with **`0s` / `3s` / `10s`** countdown timer, shutter flash, persistent save status, and one-click folder open.
+- **Built-in SD Card Downloader (No Driver Switching!)**
+  - Browse and download **JPG**, **RAF**, **MOV**, and **MP4** directly from the camera's SD card in `USB CARD READER` mode over **`WinUSB` / `libusb`** — never uninstall WinUSB to copy photos again.
+  - Includes **cached JPEG thumbnail previews (`0x100A`)**, **async USB I/O** (`spawn_blocking` + reused 256 KB bulk buffer), a **real-time progress bar** (filename, file count, MB, %), and a **Cancel** button.
 - **Multiple Video Sources**
   - **USB-C PTP** (X-T30 native `X WEBCAM` mode)
   - **Micro-HDMI / UVC Capture Cards** (Windows Media Foundation reader — unlocks **1080p @ 30/60 FPS**!)
