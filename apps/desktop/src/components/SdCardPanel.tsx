@@ -20,6 +20,15 @@ export const SdCardPanel = memo(function SdCardPanel() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{
+    current: number;
+    total: number;
+    percent: number;
+    filename: string;
+    bytesDone: number;
+    bytesTotal: number;
+  } | null>(null);
+  const cancelDownloadRef = useRef(false);
   const [destDir, setDestDir] = useState("OneDrive\\Pictures\\FujiCam Studio\\SD Import");
   const thumbsRef = useRef<Record<number, string>>({});
   thumbsRef.current = thumbs;
@@ -82,15 +91,56 @@ export const SdCardPanel = memo(function SdCardPanel() {
 
   const handleDownload = async () => {
     if (selected.size === 0) return;
+    const queue = items.filter((item) => selected.has(item.handle));
+    const bytesTotal = queue.reduce((sum, item) => sum + item.size_bytes, 0);
+    let bytesDone = 0;
+    let saved = 0;
+    cancelDownloadRef.current = false;
+
     setBusy(true);
-    setStatus(`Download di ${selected.size} file in corso...`);
+    setStatus(`Download di ${queue.length} file in corso...`);
+    setProgress({
+      current: 0,
+      total: queue.length,
+      percent: 0,
+      filename: queue[0]?.filename ?? "",
+      bytesDone: 0,
+      bytesTotal,
+    });
+
     try {
-      const msg = await downloadSdObjects(Array.from(selected));
-      setStatus(`✓ ${msg}`);
+      for (let i = 0; i < queue.length; i++) {
+        if (cancelDownloadRef.current) {
+          setStatus(`Download annullato (${saved}/${queue.length} salvati).`);
+          return;
+        }
+        const item = queue[i];
+        setProgress({
+          current: i + 1,
+          total: queue.length,
+          percent: bytesTotal > 0 ? Math.round((bytesDone / bytesTotal) * 100) : Math.round((i / queue.length) * 100),
+          filename: item.filename,
+          bytesDone,
+          bytesTotal,
+        });
+        await downloadSdObjects([item.handle]);
+        bytesDone += item.size_bytes;
+        saved += 1;
+        setProgress({
+          current: i + 1,
+          total: queue.length,
+          percent: bytesTotal > 0 ? Math.round((bytesDone / bytesTotal) * 100) : Math.round(((i + 1) / queue.length) * 100),
+          filename: item.filename,
+          bytesDone,
+          bytesTotal,
+        });
+      }
+      setStatus(`✓ ${saved} file salvati in ${destDir}`);
     } catch (err) {
-      setStatus(`Errore download: ${String(err)}`);
+      setStatus(`Errore download (${saved}/${queue.length}): ${String(err)}`);
     } finally {
       setBusy(false);
+      cancelDownloadRef.current = false;
     }
   };
 
@@ -142,9 +192,46 @@ export const SdCardPanel = memo(function SdCardPanel() {
               disabled={busy || selected.size === 0}
               onClick={() => void handleDownload()}
             >
-              Scarica selezionati ({selected.size})
+              {busy ? "Download..." : `Scarica selezionati (${selected.size})`}
             </button>
+            {busy && progress && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  cancelDownloadRef.current = true;
+                }}
+              >
+                Annulla
+              </button>
+            )}
           </div>
+
+          {progress && (
+            <div className="download-progress" role="status" aria-live="polite">
+              <div className="download-progress-header">
+                <span>
+                  {progress.current}/{progress.total} · {progress.filename}
+                </span>
+                <span className="tabular">{progress.percent}%</span>
+              </div>
+              <div
+                className="download-progress-track"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress.percent}
+              >
+                <div
+                  className="download-progress-fill"
+                  style={{ inlineSize: `${progress.percent}%` }}
+                />
+              </div>
+              <span className="recipe-meta tabular">
+                {formatBytes(progress.bytesDone)} / {formatBytes(progress.bytesTotal)}
+              </span>
+            </div>
+          )}
 
           <div
             style={{

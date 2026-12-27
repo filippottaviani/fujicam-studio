@@ -457,6 +457,47 @@ button,
   color: #f4d491;
 }
 
+.download-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-control);
+  border: 1px solid var(--border-hairline);
+}
+
+.download-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+.download-progress-header span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.download-progress-track {
+  inline-size: 100%;
+  block-size: 6px;
+  border-radius: 999px;
+  background: #23272f;
+  overflow: hidden;
+}
+
+.download-progress-fill {
+  block-size: 100%;
+  background: var(--accent-shutter);
+  border-radius: 999px;
+  transition: inline-size 0.18s ease-out;
+}
+
 /* ---------- Bottom Bento Dock (3 Tiles) ---------- */
 
 .dock-bento {
