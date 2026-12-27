@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import {
-  downloadSdObjects,
+  downloadSdFile,
   fetchSdThumbnailUrl,
   getSdImportDir,
   listSdObjects,
@@ -29,6 +29,7 @@ export const SdCardPanel = memo(function SdCardPanel() {
     bytesTotal: number;
   } | null>(null);
   const cancelDownloadRef = useRef(false);
+  const stopThumbsRef = useRef(false);
   const [destDir, setDestDir] = useState("OneDrive\\Pictures\\FujiCam Studio\\SD Import");
   const thumbsRef = useRef<Record<number, string>>({});
   thumbsRef.current = thumbs;
@@ -41,11 +42,14 @@ export const SdCardPanel = memo(function SdCardPanel() {
   }, []);
 
   const loadThumbnails = async (list: PtpObjectInfo[]) => {
-    // Load thumbnails sequentially for the first 40 items so USB bulk never stalls
+    stopThumbsRef.current = false;
+    // Load thumbnails sequentially for the first 40 items; yield immediately if download starts
     const slice = list.slice(0, 40);
     for (const item of slice) {
+      if (stopThumbsRef.current) break;
       if (thumbsRef.current[item.handle]) continue;
       const url = await fetchSdThumbnailUrl(item.handle);
+      if (stopThumbsRef.current) break;
       if (url) {
         setThumbs((prev) => ({ ...prev, [item.handle]: url }));
       }
@@ -96,6 +100,7 @@ export const SdCardPanel = memo(function SdCardPanel() {
     let bytesDone = 0;
     let saved = 0;
     cancelDownloadRef.current = false;
+    stopThumbsRef.current = true;
 
     setBusy(true);
     setStatus(`Download di ${queue.length} file in corso...`);
@@ -123,7 +128,7 @@ export const SdCardPanel = memo(function SdCardPanel() {
           bytesDone,
           bytesTotal,
         });
-        await downloadSdObjects([item.handle]);
+        await downloadSdFile(item.handle, item.filename);
         bytesDone += item.size_bytes;
         saved += 1;
         setProgress({

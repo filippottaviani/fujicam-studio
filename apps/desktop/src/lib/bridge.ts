@@ -244,6 +244,11 @@ export async function downloadSdObjects(handles: number[]): Promise<string> {
   return invoke<string>("download_sd_objects", { handles });
 }
 
+export async function downloadSdFile(handle: number, filename: string): Promise<string> {
+  if (!isTauriRuntime()) return "Preview Web";
+  return invoke<string>("download_sd_file", { handle, filename });
+}
+
 export async function fetchSdThumbnailUrl(handle: number): Promise<string | null> {
   if (!isTauriRuntime()) return null;
   try {

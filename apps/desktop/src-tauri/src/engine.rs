@@ -597,6 +597,33 @@ impl StudioEngine {
         session.list_storage_objects().map_err(|e| e.to_string())
     }
 
+    pub fn download_sd_file(&self, handle: u32, filename: String) -> Result<String, String> {
+        let session = {
+            let existing = self.active_usb_session.lock().clone();
+            if let Some(s) = existing {
+                s
+            } else {
+                let s = Arc::new(open_first_usb_camera().map_err(|e| e.to_string())?);
+                *self.active_usb_session.lock() = Some(Arc::clone(&s));
+                s
+            }
+        };
+
+        let dest_dir = sd_import_dir();
+        std::fs::create_dir_all(&dest_dir)
+            .map_err(|e| format!("Impossibile creare {}: {e}", dest_dir.display()))?;
+
+        let bytes = session.download_object(handle).map_err(|e| e.to_string())?;
+        let safe_name = filename.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+        let target = dest_dir.join(safe_name);
+        std::fs::write(&target, &bytes)
+            .map_err(|e| format!("Scrittura {} fallita: {e}", target.display()))?;
+
+        let path_str = target.to_string_lossy().to_string();
+        *self.last_media_path.write() = Some(dest_dir.to_string_lossy().to_string());
+        Ok(path_str)
+    }
+
     pub fn download_sd_objects(&self, handles: Vec<u32>) -> Result<String, String> {
         if handles.is_empty() {
             return Err("Nessun file selezionato.".into());
