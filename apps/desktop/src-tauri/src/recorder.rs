@@ -4,15 +4,28 @@ use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-/// Returns (and creates) `~/Pictures/FujiCam Studio` on Windows, Linux, and macOS.
+/// Returns (and creates) the first writable FujiCam Studio media directory:
+/// 1. `~/Pictures/FujiCam Studio`
+/// 2. `~/OneDrive/Pictures/FujiCam Studio` (Windows OneDrive-redirected Pictures)
+/// 3. `~/Downloads/FujiCam Studio` (fallback when Windows Controlled Folder Access blocks Pictures)
 pub fn media_output_dir() -> PathBuf {
-    let base = std::env::var_os("USERPROFILE")
+    let home = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    let dir = base.join("Pictures").join("FujiCam Studio");
-    let _ = fs::create_dir_all(&dir);
-    dir
+
+    let candidates = [
+        home.join("Pictures").join("FujiCam Studio"),
+        home.join("OneDrive").join("Pictures").join("FujiCam Studio"),
+        home.join("Downloads").join("FujiCam Studio"),
+    ];
+
+    for dir in &candidates {
+        if fs::create_dir_all(dir).is_ok() && dir.exists() {
+            return dir.clone();
+        }
+    }
+    PathBuf::from(".")
 }
 
 /// Returns (and creates) `~/Pictures/FujiCam Studio/SD Import` for camera SD card downloads.

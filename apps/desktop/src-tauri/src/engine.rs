@@ -611,6 +611,8 @@ impl StudioEngine {
 
         let objects = session.list_storage_objects().map_err(|e| e.to_string())?;
         let dest_dir = sd_import_dir();
+        std::fs::create_dir_all(&dest_dir)
+            .map_err(|e| format!("Impossibile creare {}: {e}", dest_dir.display()))?;
         let mut saved = 0usize;
         for h in handles {
             let Some(meta) = objects.iter().find(|o| o.handle == h) else {
