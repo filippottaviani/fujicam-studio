@@ -15,6 +15,13 @@ pub fn media_output_dir() -> PathBuf {
     dir
 }
 
+/// Returns (and creates) `~/Pictures/FujiCam Studio/SD Import` for camera SD card downloads.
+pub fn sd_import_dir() -> PathBuf {
+    let dir = media_output_dir().join("SD Import");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
 /// Generates a compact unique timestamp string (zero extra date crate needed).
 fn timestamp_tag() -> String {
     let secs = SystemTime::now()

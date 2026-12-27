@@ -3,6 +3,7 @@ import type {
   BootstrapPayload,
   CameraProbeReport,
   DiscoveredCamera,
+  PtpObjectInfo,
   RenderSettings,
   SourceSelection,
   StudioTelemetry,
@@ -221,6 +222,26 @@ export async function getMediaOutputDir(): Promise<string> {
 export async function openMediaOutputDir(): Promise<void> {
   if (!isTauriRuntime()) return;
   return invoke<void>("open_media_output_dir");
+}
+
+export async function getSdImportDir(): Promise<string> {
+  if (!isTauriRuntime()) return "Immagini/FujiCam Studio/SD Import";
+  return invoke<string>("get_sd_import_dir");
+}
+
+export async function openSdImportDir(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  return invoke<void>("open_sd_import_dir");
+}
+
+export async function listSdObjects(): Promise<PtpObjectInfo[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<PtpObjectInfo[]>("list_sd_objects");
+}
+
+export async function downloadSdObjects(handles: number[]): Promise<string> {
+  if (!isTauriRuntime()) return "Preview Web";
+  return invoke<string>("download_sd_objects", { handles });
 }
 
 export async function setRemoteCameraProp(propCode: number, value: number): Promise<void> {

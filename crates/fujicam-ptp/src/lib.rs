@@ -432,6 +432,107 @@ impl CameraSession {
             liveview_capable,
         }
     }
+
+    /// Lists PTP storage IDs exposed by the camera (SD card slots in `USB CARD READER` mode).
+    pub fn list_storage_ids(&self) -> Result<Vec<u32>, PtpError> {
+        let mut buf = Vec::with_capacity(64);
+        let resp = self.transport.send_command_with_read(
+            PTP_OC_GET_STORAGE_IDS,
+            &[],
+            self.next_tx(),
+            &mut buf,
+        )?;
+        if !resp.is_ok() {
+            return Err(PtpError::PtpResponseError {
+                opcode: PTP_OC_GET_STORAGE_IDS,
+                response_code: resp.code,
+            });
+        }
+        let mut cur = std::io::Cursor::new(buf.as_slice());
+        read_u32_array(&mut cur)
+            .map_err(|e| PtpError::Transport(format!("Parsing GetStorageIDs fallito: {e}")))
+    }
+
+    /// Lists photo/RAW/video files on the camera's SD card (excludes directories).
+    pub fn list_storage_objects(&self) -> Result<Vec<PtpObjectInfo>, PtpError> {
+        let mut buf = Vec::with_capacity(16 * 1024);
+        let resp = self.transport.send_command_with_read(
+            PTP_OC_GET_OBJECT_HANDLES,
+            &[0xFFFF_FFFF, 0, 0],
+            self.next_tx(),
+            &mut buf,
+        )?;
+        if !resp.is_ok() {
+            return Err(PtpError::PtpResponseError {
+                opcode: PTP_OC_GET_OBJECT_HANDLES,
+                response_code: resp.code,
+            });
+        }
+        let mut cur = std::io::Cursor::new(buf.as_slice());
+        let handles = read_u32_array(&mut cur)
+            .map_err(|e| PtpError::Transport(format!("Parsing GetObjectHandles fallito: {e}")))?;
+
+        let mut items = Vec::new();
+        let mut info_buf = Vec::with_capacity(256);
+        for handle in handles {
+            if handle == 0 || handle == FUJI_LIVEVIEW_OBJECT_HANDLE {
+                continue;
+            }
+            if let Ok(ir) = self.transport.send_command_with_read(
+                PTP_OC_GET_OBJECT_INFO,
+                &[handle],
+                self.next_tx(),
+                &mut info_buf,
+            ) {
+                if ir.is_ok() {
+                    if let Ok(info) = PtpObjectInfo::parse(handle, &info_buf) {
+                        if !info.is_directory && !info.filename.is_empty() {
+                            items.push(info);
+                        }
+                    }
+                }
+            }
+        }
+        // Show most recent captures first
+        items.reverse();
+        Ok(items)
+    }
+
+    /// Downloads a full-resolution object (JPG, RAF, MOV/MP4) from the camera's SD card.
+    pub fn download_object(&self, handle: u32) -> Result<Vec<u8>, PtpError> {
+        let mut data = Vec::with_capacity(4 * 1024 * 1024);
+        let resp = self.transport.send_command_with_read(
+            PTP_OC_GET_OBJECT,
+            &[handle],
+            self.next_tx(),
+            &mut data,
+        )?;
+        if !resp.is_ok() {
+            return Err(PtpError::PtpResponseError {
+                opcode: PTP_OC_GET_OBJECT,
+                response_code: resp.code,
+            });
+        }
+        Ok(data)
+    }
+
+    /// Downloads an object's embedded JPEG thumbnail (if provided by the camera firmware).
+    pub fn download_object_thumb(&self, handle: u32) -> Result<Vec<u8>, PtpError> {
+        let mut data = Vec::with_capacity(32 * 1024);
+        let resp = self.transport.send_command_with_read(
+            PTP_OC_GET_THUMB,
+            &[handle],
+            self.next_tx(),
+            &mut data,
+        )?;
+        if !resp.is_ok() {
+            return Err(PtpError::PtpResponseError {
+                opcode: PTP_OC_GET_THUMB,
+                response_code: resp.code,
+            });
+        }
+        Ok(data)
+    }
 }
 
 impl Drop for CameraSession {

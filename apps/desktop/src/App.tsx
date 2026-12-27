@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraRecipesPanel } from "./components/CameraRecipesPanel";
 import { ColorLutPanel } from "./components/ColorLutPanel";
 import { FramingPanel } from "./components/FramingPanel";
+import { SdCardPanel } from "./components/SdCardPanel";
 import { TopBar } from "./components/TopBar";
 import { Viewfinder } from "./components/Viewfinder";
 import {
@@ -13,12 +14,13 @@ import {
 } from "./lib/bridge";
 import type { BootstrapPayload, RenderSettings } from "./types/studio";
 
-type InspectorTab = "color" | "framing" | "camera";
+type InspectorTab = "color" | "framing" | "camera" | "sd";
 
 const TABS: { id: InspectorTab; label: string }[] = [
-  { id: "color", label: "Color & LUT" },
-  { id: "framing", label: "16:9 & CAS" },
-  { id: "camera", label: "X-T30 & C1-C7" },
+  { id: "color", label: "Color" },
+  { id: "framing", label: "16:9" },
+  { id: "camera", label: "Camera" },
+  { id: "sd", label: "SD Card" },
 ];
 
 export function App() {
@@ -185,6 +187,7 @@ export function App() {
                 onDevicesUpdated={handleDevicesUpdated}
               />
             )}
+            {activeTab === "sd" && <SdCardPanel />}
           </div>
         </aside>
       </main>

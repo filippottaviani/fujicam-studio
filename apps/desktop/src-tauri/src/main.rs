@@ -6,7 +6,7 @@ mod recorder;
 use engine::{
     catalog_data, list_hardware_sources, register_vcam, StudioEngine, StudioPreset, StudioTelemetry,
 };
-use fujicam_ptp::{CameraProbeReport, DiscoveredCamera, FujiCustomRecipe};
+use fujicam_ptp::{CameraProbeReport, DiscoveredCamera, FujiCustomRecipe, PtpObjectInfo};
 use fujicam_render::{LutPresetInfo, RenderSettings};
 use fujicam_sources::{SourceSelection, UvcDeviceInfo};
 use serde::Serialize;
@@ -113,24 +113,52 @@ fn get_media_output_dir() -> String {
 #[tauri::command]
 fn open_media_output_dir() -> Result<(), String> {
     let dir = recorder::media_output_dir();
+    open_folder_in_os(&dir)
+}
+
+#[tauri::command]
+fn get_sd_import_dir() -> String {
+    recorder::sd_import_dir().to_string_lossy().to_string()
+}
+
+#[tauri::command]
+fn open_sd_import_dir() -> Result<(), String> {
+    let dir = recorder::sd_import_dir();
+    open_folder_in_os(&dir)
+}
+
+#[tauri::command]
+fn list_sd_objects(engine: State<'_, Arc<StudioEngine>>) -> Result<Vec<PtpObjectInfo>, String> {
+    engine.list_sd_objects()
+}
+
+#[tauri::command]
+fn download_sd_objects(
+    handles: Vec<u32>,
+    engine: State<'_, Arc<StudioEngine>>,
+) -> Result<String, String> {
+    engine.download_sd_objects(handles)
+}
+
+fn open_folder_in_os(dir: &std::path::Path) -> Result<(), String> {
     #[cfg(windows)]
     {
         std::process::Command::new("explorer")
-            .arg(&dir)
+            .arg(dir)
             .spawn()
             .map_err(|e| format!("Impossibile aprire la cartella: {e}"))?;
     }
     #[cfg(target_os = "macos")]
     {
         std::process::Command::new("open")
-            .arg(&dir)
+            .arg(dir)
             .spawn()
             .map_err(|e| format!("Impossibile aprire la cartella: {e}"))?;
     }
     #[cfg(target_os = "linux")]
     {
         std::process::Command::new("xdg-open")
-            .arg(&dir)
+            .arg(dir)
             .spawn()
             .map_err(|e| format!("Impossibile aprire la cartella: {e}"))?;
     }
@@ -257,6 +285,10 @@ fn main() {
             set_video_recording,
             get_media_output_dir,
             open_media_output_dir,
+            get_sd_import_dir,
+            open_sd_import_dir,
+            list_sd_objects,
+            download_sd_objects,
             set_remote_camera_prop,
         ])
         .run(tauri::generate_context!())

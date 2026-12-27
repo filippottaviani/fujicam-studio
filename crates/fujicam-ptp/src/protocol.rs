@@ -390,6 +390,83 @@ pub fn write_ptp_string(out: &mut Vec<u8>, s: &str) {
     }
 }
 
+pub fn read_u32_array(cur: &mut Cursor<&[u8]>) -> std::io::Result<Vec<u32>> {
+    let len = cur.read_u32::<LittleEndian>()? as usize;
+    let safe_len = len.min(65_536);
+    let mut items = Vec::with_capacity(safe_len);
+    for _ in 0..safe_len {
+        items.push(cur.read_u32::<LittleEndian>()?);
+    }
+    Ok(items)
+}
+
+/// ISO 15740 PTP ObjectInfo metadata entry for a file/photo/video on the camera's SD card.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PtpObjectInfo {
+    pub handle: u32,
+    pub storage_id: u32,
+    pub object_format: u16,
+    pub size_bytes: u64,
+    pub filename: String,
+    pub capture_date: String,
+    pub image_width: u32,
+    pub image_height: u32,
+    pub is_directory: bool,
+    pub format_label: String,
+}
+
+impl PtpObjectInfo {
+    pub fn parse(handle: u32, bytes: &[u8]) -> std::io::Result<Self> {
+        let mut cur = Cursor::new(bytes);
+        let storage_id = cur.read_u32::<LittleEndian>()?;
+        let object_format = cur.read_u16::<LittleEndian>()?;
+        let _protection_status = cur.read_u16::<LittleEndian>()?;
+        let compressed_size = cur.read_u32::<LittleEndian>()? as u64;
+        let _thumb_format = cur.read_u16::<LittleEndian>()?;
+        let _thumb_compressed_size = cur.read_u32::<LittleEndian>()?;
+        let _thumb_pix_width = cur.read_u32::<LittleEndian>()?;
+        let _thumb_pix_height = cur.read_u32::<LittleEndian>()?;
+        let image_width = cur.read_u32::<LittleEndian>()?;
+        let image_height = cur.read_u32::<LittleEndian>()?;
+        let _image_bit_depth = cur.read_u32::<LittleEndian>()?;
+        let _parent_object = cur.read_u32::<LittleEndian>()?;
+        let _association_type = cur.read_u16::<LittleEndian>()?;
+        let _association_desc = cur.read_u32::<LittleEndian>()?;
+        let _seq_num = cur.read_u32::<LittleEndian>()?;
+        let filename = read_ptp_string(&mut cur).unwrap_or_default();
+        let capture_date = read_ptp_string(&mut cur).unwrap_or_default();
+
+        let is_directory = object_format == 0x3001;
+        let ext = filename
+            .rsplit('.')
+            .next()
+            .unwrap_or("")
+            .to_ascii_uppercase();
+        let format_label = match (object_format, ext.as_str()) {
+            (0x3001, _) => "DIR".into(),
+            (0x3801, _) | (_, "JPG" | "JPEG") => "JPG".into(),
+            (_, "RAF") => "RAF".into(),
+            (0x300D, _) | (_, "MOV") => "MOV".into(),
+            (_, "MP4") => "MP4".into(),
+            (_, e) if !e.is_empty() && e.len() <= 4 => e.to_string(),
+            _ => format!("0x{object_format:04X}"),
+        };
+
+        Ok(Self {
+            handle,
+            storage_id,
+            object_format,
+            size_bytes: compressed_size,
+            filename,
+            capture_date,
+            image_width,
+            image_height,
+            is_directory,
+            format_label,
+        })
+    }
+}
+
 fn read_u16_array(cur: &mut Cursor<&[u8]>) -> std::io::Result<Vec<u16>> {
     let len = cur.read_u32::<LittleEndian>()? as usize;
     let safe_len = len.min(4096);

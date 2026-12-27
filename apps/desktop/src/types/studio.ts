@@ -153,3 +153,16 @@ export interface BootstrapPayload {
   usb_cameras: DiscoveredCamera[];
   uvc_devices: UvcDeviceInfo[];
 }
+
+export interface PtpObjectInfo {
+  handle: number;
+  storage_id: number;
+  object_format: number;
+  size_bytes: number;
+  filename: string;
+  capture_date: string;
+  image_width: number;
+  image_height: number;
+  is_directory: boolean;
+  format_label: string;
+}

@@ -1,7 +1,8 @@
-use crate::recorder::{save_rgba_as_png, AviMjpegRecorder};
+use crate::recorder::{save_rgba_as_png, sd_import_dir, AviMjpegRecorder};
 use fujicam_ptp::{
-    builtin_xt30_recipes, discover_usb_cameras, CameraConnectionMode, CameraProbeReport,
-    CameraSession, DiscoveredCamera, FujiCustomRecipe, FujiWifiPtpipTransport, PtpPropertyValue,
+    builtin_xt30_recipes, discover_usb_cameras, open_first_usb_camera, CameraConnectionMode,
+    CameraProbeReport, CameraSession, DiscoveredCamera, FujiCustomRecipe, FujiWifiPtpipTransport,
+    PtpObjectInfo, PtpPropertyValue,
 };
 use fujicam_render::{
     builtin_lut_catalog, rgba_to_yuy2, GpuRenderEngine, LutPresetInfo, RenderSettings, RgbHistogram,
@@ -69,6 +70,7 @@ pub struct StudioEngine {
     recorder: Arc<Mutex<Option<AviMjpegRecorder>>>,
     last_media_path: Arc<RwLock<Option<String>>>,
     telemetry: Arc<RwLock<StudioTelemetry>>,
+    active_usb_session: Arc<Mutex<Option<Arc<CameraSession>>>>,
     wifi_session: Arc<Mutex<Option<Arc<CameraSession>>>>,
     last_probe: Arc<RwLock<Option<CameraProbeReport>>>,
 }
@@ -83,6 +85,7 @@ impl StudioEngine {
         let latest_vcam_frame = Arc::new(Mutex::new(None));
         let recorder = Arc::new(Mutex::new(None));
         let last_media_path = Arc::new(RwLock::new(None));
+        let active_usb_session: Arc<Mutex<Option<Arc<CameraSession>>>> = Arc::new(Mutex::new(None));
         let wifi_session: Arc<Mutex<Option<Arc<CameraSession>>>> = Arc::new(Mutex::new(None));
         let last_probe = Arc::new(RwLock::new(None));
 
@@ -129,6 +132,7 @@ impl StudioEngine {
             recorder: Arc::clone(&recorder),
             last_media_path: Arc::clone(&last_media_path),
             telemetry: Arc::clone(&telemetry),
+            active_usb_session: Arc::clone(&active_usb_session),
             wifi_session: Arc::clone(&wifi_session),
             last_probe: Arc::clone(&last_probe),
         });
@@ -191,6 +195,7 @@ impl StudioEngine {
             if target_src != active_kind {
                 usb_reader = None;
                 uvc_reader = None;
+                *self.active_usb_session.lock() = None;
                 active_kind = target_src.clone();
                 last_usb_retry = Instant::now() - Duration::from_secs(10);
             }
@@ -219,9 +224,11 @@ impl StudioEngine {
                                 let probe = r.session().probe_report();
                                 cached_battery = probe.battery_percent;
                                 *self.last_probe.write() = Some(probe);
+                                *self.active_usb_session.lock() = Some(Arc::clone(r.session()));
                                 usb_reader = Some(r);
                             }
                             Err(_) => {
+                                *self.active_usb_session.lock() = None;
                                 if let Some(ref w) = vcam_writer {
                                     w.set_reconnecting();
                                 }
@@ -559,6 +566,68 @@ impl StudioEngine {
                 Ok("Nessuna registrazione attiva.".into())
             }
         }
+    }
+
+    pub fn list_sd_objects(&self) -> Result<Vec<PtpObjectInfo>, String> {
+        let session = {
+            let existing = self.active_usb_session.lock().clone();
+            if let Some(s) = existing {
+                s
+            } else {
+                let s = Arc::new(open_first_usb_camera().map_err(|e| e.to_string())?);
+                *self.active_usb_session.lock() = Some(Arc::clone(&s));
+                s
+            }
+        };
+        if session.connection_mode() != CameraConnectionMode::CardReaderOnly {
+            // Still try list_storage_objects in case firmware allows browsing; otherwise give clear mode hint
+            match session.list_storage_objects() {
+                Ok(items) => return Ok(items),
+                Err(_) => {
+                    return Err(
+                        "La fotocamera è in modalità X WEBCAM. Per sfogliare/scaricare la SD imposta sulla X-T30: MENU → IMPOSTAZ. CONNESSIONE → MODALITÀ CONNESSIONE → LETTORE DI SCHEDE USB."
+                            .into(),
+                    );
+                }
+            }
+        }
+        session.list_storage_objects().map_err(|e| e.to_string())
+    }
+
+    pub fn download_sd_objects(&self, handles: Vec<u32>) -> Result<String, String> {
+        if handles.is_empty() {
+            return Err("Nessun file selezionato.".into());
+        }
+        let session = {
+            let existing = self.active_usb_session.lock().clone();
+            if let Some(s) = existing {
+                s
+            } else {
+                let s = Arc::new(open_first_usb_camera().map_err(|e| e.to_string())?);
+                *self.active_usb_session.lock() = Some(Arc::clone(&s));
+                s
+            }
+        };
+
+        let objects = session.list_storage_objects().map_err(|e| e.to_string())?;
+        let dest_dir = sd_import_dir();
+        let mut saved = 0usize;
+        for h in handles {
+            let Some(meta) = objects.iter().find(|o| o.handle == h) else {
+                continue;
+            };
+            let bytes = session.download_object(h).map_err(|e| e.to_string())?;
+            let safe_name = meta
+                .filename
+                .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+            let target = dest_dir.join(safe_name);
+            std::fs::write(&target, &bytes)
+                .map_err(|e| format!("Scrittura {} fallita: {e}", target.display()))?;
+            saved += 1;
+        }
+        let msg = format!("{saved} file salvati in {}", dest_dir.to_string_lossy());
+        *self.last_media_path.write() = Some(dest_dir.to_string_lossy().to_string());
+        Ok(msg)
     }
 
     pub fn set_camera_property(&self, prop_code: u16, value: i32) -> Result<(), String> {
