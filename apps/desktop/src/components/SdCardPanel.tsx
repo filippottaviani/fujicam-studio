@@ -1,6 +1,7 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   downloadSdObjects,
+  fetchSdThumbnailUrl,
   getSdImportDir,
   listSdObjects,
   openSdImportDir,
@@ -15,14 +16,32 @@ function formatBytes(bytes: number): string {
 
 export const SdCardPanel = memo(function SdCardPanel() {
   const [items, setItems] = useState<PtpObjectInfo[]>([]);
+  const [thumbs, setThumbs] = useState<Record<number, string>>({});
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [destDir, setDestDir] = useState("Immagini\\FujiCam Studio\\SD Import");
+  const [destDir, setDestDir] = useState("OneDrive\\Pictures\\FujiCam Studio\\SD Import");
+  const thumbsRef = useRef<Record<number, string>>({});
+  thumbsRef.current = thumbs;
 
   useEffect(() => {
     void getSdImportDir().then(setDestDir);
+    return () => {
+      Object.values(thumbsRef.current).forEach((url) => URL.revokeObjectURL(url));
+    };
   }, []);
+
+  const loadThumbnails = async (list: PtpObjectInfo[]) => {
+    // Load thumbnails sequentially for the first 40 items so USB bulk never stalls
+    const slice = list.slice(0, 40);
+    for (const item of slice) {
+      if (thumbsRef.current[item.handle]) continue;
+      const url = await fetchSdThumbnailUrl(item.handle);
+      if (url) {
+        setThumbs((prev) => ({ ...prev, [item.handle]: url }));
+      }
+    }
+  };
 
   const handleScan = async () => {
     setBusy(true);
@@ -33,9 +52,10 @@ export const SdCardPanel = memo(function SdCardPanel() {
       setSelected(new Set());
       setStatus(
         list.length > 0
-          ? `Trovati ${list.length} file sulla scheda SD.`
+          ? `Trovati ${list.length} file sulla scheda SD. Caricamento anteprime...`
           : "Nessun file trovato sulla scheda SD."
       );
+      void loadThumbnails(list);
     } catch (err) {
       setStatus(String(err));
     } finally {
@@ -82,11 +102,16 @@ export const SdCardPanel = memo(function SdCardPanel() {
           <span className="field-value">WinUSB / PTP</span>
         </div>
         <p className="inline-note">
-          Scarica JPG, RAF e video senza disinstallare WinUSB. Imposta la X-T30 su{" "}
+          Scarica JPG, RAF e video con anteprima senza disinstallare WinUSB. Imposta la X-T30 su{" "}
           <strong>USB CARD READER</strong> e premi Leggi SD.
         </p>
         <div className="segmented-row">
-          <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={handleScan}>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={busy}
+            onClick={handleScan}
+          >
             {busy ? "Lettura..." : "Leggi SD"}
           </button>
           <button type="button" className="btn btn-sm" onClick={() => void openSdImportDir()}>
@@ -125,13 +150,14 @@ export const SdCardPanel = memo(function SdCardPanel() {
             style={{
               display: "flex",
               flexDirection: "column",
-              gap: "0.3rem",
-              maxBlockSize: "340px",
+              gap: "0.35rem",
+              maxBlockSize: "420px",
               overflowY: "auto",
             }}
           >
             {items.map((item) => {
               const checked = selected.has(item.handle);
+              const thumbUrl = thumbs[item.handle];
               return (
                 <label
                   key={item.handle}
@@ -141,6 +167,7 @@ export const SdCardPanel = memo(function SdCardPanel() {
                     alignItems: "center",
                     gap: "0.5rem",
                     cursor: "pointer",
+                    padding: "0.3rem 0.4rem",
                   }}
                 >
                   <input
@@ -148,11 +175,45 @@ export const SdCardPanel = memo(function SdCardPanel() {
                     checked={checked}
                     onChange={() => toggleItem(item.handle)}
                   />
-                  <span style={{ flex: 1, minInlineSize: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
-                    <strong>{item.filename}</strong>
-                  </span>
-                  <span className="evf-badge">{item.format_label}</span>
-                  <span className="recipe-meta tabular">{formatBytes(item.size_bytes)}</span>
+                  <div
+                    style={{
+                      flex: "none",
+                      inlineSize: 56,
+                      blockSize: 42,
+                      borderRadius: 4,
+                      overflow: "hidden",
+                      background: "#0d0f12",
+                      border: "1px solid var(--border-hairline)",
+                      display: "grid",
+                      placeItems: "center",
+                      fontSize: 9,
+                      fontFamily: "var(--font-mono)",
+                      color: "var(--text-muted)",
+                    }}
+                  >
+                    {thumbUrl ? (
+                      <img
+                        src={thumbUrl}
+                        alt={item.filename}
+                        style={{
+                          inlineSize: "100%",
+                          blockSize: "100%",
+                          objectFit: "cover",
+                          display: "block",
+                        }}
+                      />
+                    ) : (
+                      item.format_label
+                    )}
+                  </div>
+                  <div style={{ flex: 1, minInlineSize: 0, display: "flex", flexDirection: "column" }}>
+                    <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {item.filename}
+                    </strong>
+                    <span className="recipe-meta tabular">
+                      {item.format_label} · {formatBytes(item.size_bytes)}
+                    </span>
+                  </div>
                 </label>
               );
             })}

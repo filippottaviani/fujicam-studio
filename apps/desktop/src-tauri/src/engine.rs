@@ -71,6 +71,7 @@ pub struct StudioEngine {
     last_media_path: Arc<RwLock<Option<String>>>,
     telemetry: Arc<RwLock<StudioTelemetry>>,
     active_usb_session: Arc<Mutex<Option<Arc<CameraSession>>>>,
+    sd_thumb_cache: Arc<Mutex<std::collections::HashMap<u32, Vec<u8>>>>,
     wifi_session: Arc<Mutex<Option<Arc<CameraSession>>>>,
     last_probe: Arc<RwLock<Option<CameraProbeReport>>>,
 }
@@ -86,6 +87,7 @@ impl StudioEngine {
         let recorder = Arc::new(Mutex::new(None));
         let last_media_path = Arc::new(RwLock::new(None));
         let active_usb_session: Arc<Mutex<Option<Arc<CameraSession>>>> = Arc::new(Mutex::new(None));
+        let sd_thumb_cache = Arc::new(Mutex::new(std::collections::HashMap::new()));
         let wifi_session: Arc<Mutex<Option<Arc<CameraSession>>>> = Arc::new(Mutex::new(None));
         let last_probe = Arc::new(RwLock::new(None));
 
@@ -133,6 +135,7 @@ impl StudioEngine {
             last_media_path: Arc::clone(&last_media_path),
             telemetry: Arc::clone(&telemetry),
             active_usb_session: Arc::clone(&active_usb_session),
+            sd_thumb_cache: Arc::clone(&sd_thumb_cache),
             wifi_session: Arc::clone(&wifi_session),
             last_probe: Arc::clone(&last_probe),
         });
@@ -630,6 +633,38 @@ impl StudioEngine {
         let msg = format!("{saved} file salvati in {}", dest_dir.to_string_lossy());
         *self.last_media_path.write() = Some(dest_dir.to_string_lossy().to_string());
         Ok(msg)
+    }
+
+    pub fn get_sd_thumbnail(&self, handle: u32) -> Result<Vec<u8>, String> {
+        if let Some(cached) = self.sd_thumb_cache.lock().get(&handle) {
+            return Ok(cached.clone());
+        }
+        let session = {
+            let existing = self.active_usb_session.lock().clone();
+            if let Some(s) = existing {
+                s
+            } else {
+                let s = Arc::new(open_first_usb_camera().map_err(|e| e.to_string())?);
+                *self.active_usb_session.lock() = Some(Arc::clone(&s));
+                s
+            }
+        };
+        let mut bytes = session.download_object_thumb(handle).map_err(|e| e.to_string())?;
+        if bytes.len() >= 2 && !(bytes[0] == 0xFF && bytes[1] == 0xD8) {
+            if let Some(soi) = bytes
+                .windows(2)
+                .take(512)
+                .position(|w| w[0] == 0xFF && w[1] == 0xD8)
+            {
+                bytes.drain(0..soi);
+            }
+        }
+        if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8 {
+            self.sd_thumb_cache.lock().insert(handle, bytes.clone());
+            Ok(bytes)
+        } else {
+            Err("Miniatura JPEG non disponibile".into())
+        }
     }
 
     pub fn set_camera_property(&self, prop_code: u16, value: i32) -> Result<(), String> {

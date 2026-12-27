@@ -140,6 +140,14 @@ fn download_sd_objects(
     engine.download_sd_objects(handles)
 }
 
+#[tauri::command]
+fn get_sd_thumbnail(handle: u32, engine: State<'_, Arc<StudioEngine>>) -> Response {
+    match engine.get_sd_thumbnail(handle) {
+        Ok(bytes) => Response::new(bytes),
+        Err(_) => Response::new(Vec::new()),
+    }
+}
+
 fn open_folder_in_os(dir: &std::path::Path) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -289,6 +297,7 @@ fn main() {
             open_sd_import_dir,
             list_sd_objects,
             download_sd_objects,
+            get_sd_thumbnail,
             set_remote_camera_prop,
         ])
         .run(tauri::generate_context!())

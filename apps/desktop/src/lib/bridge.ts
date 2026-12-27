@@ -244,6 +244,17 @@ export async function downloadSdObjects(handles: number[]): Promise<string> {
   return invoke<string>("download_sd_objects", { handles });
 }
 
+export async function fetchSdThumbnailUrl(handle: number): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    const buf = await invoke<ArrayBuffer>("get_sd_thumbnail", { handle });
+    if (!buf || buf.byteLength < 64) return null;
+    return URL.createObjectURL(new Blob([buf], { type: "image/jpeg" }));
+  } catch {
+    return null;
+  }
+}
+
 export async function setRemoteCameraProp(propCode: number, value: number): Promise<void> {
   await invoke("set_remote_camera_prop", { propCode, value });
 }
