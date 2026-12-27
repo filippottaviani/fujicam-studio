@@ -128,32 +128,45 @@ fn open_sd_import_dir() -> Result<(), String> {
 }
 
 #[tauri::command]
-fn list_sd_objects(engine: State<'_, Arc<StudioEngine>>) -> Result<Vec<PtpObjectInfo>, String> {
-    engine.list_sd_objects()
+async fn list_sd_objects(engine: State<'_, Arc<StudioEngine>>) -> Result<Vec<PtpObjectInfo>, String> {
+    let eng = Arc::clone(&engine);
+    tauri::async_runtime::spawn_blocking(move || eng.list_sd_objects())
+        .await
+        .map_err(|e| format!("Task SD fallito: {e}"))?
 }
 
 #[tauri::command]
-fn download_sd_objects(
+async fn download_sd_objects(
     handles: Vec<u32>,
     engine: State<'_, Arc<StudioEngine>>,
 ) -> Result<String, String> {
-    engine.download_sd_objects(handles)
+    let eng = Arc::clone(&engine);
+    tauri::async_runtime::spawn_blocking(move || eng.download_sd_objects(handles))
+        .await
+        .map_err(|e| format!("Task download fallito: {e}"))?
 }
 
 #[tauri::command]
-fn download_sd_file(
+async fn download_sd_file(
     handle: u32,
     filename: String,
     engine: State<'_, Arc<StudioEngine>>,
 ) -> Result<String, String> {
-    engine.download_sd_file(handle, filename)
+    let eng = Arc::clone(&engine);
+    tauri::async_runtime::spawn_blocking(move || eng.download_sd_file(handle, filename))
+        .await
+        .map_err(|e| format!("Task download fallito: {e}"))?
 }
 
 #[tauri::command]
-fn get_sd_thumbnail(handle: u32, engine: State<'_, Arc<StudioEngine>>) -> Response {
-    match engine.get_sd_thumbnail(handle) {
-        Ok(bytes) => Response::new(bytes),
-        Err(_) => Response::new(Vec::new()),
+async fn get_sd_thumbnail(handle: u32, engine: State<'_, Arc<StudioEngine>>) -> Result<Response, String> {
+    let eng = Arc::clone(&engine);
+    let bytes = tauri::async_runtime::spawn_blocking(move || eng.get_sd_thumbnail(handle))
+        .await
+        .map_err(|e| format!("Task miniatura fallito: {e}"))?;
+    match bytes {
+        Ok(b) => Ok(Response::new(b)),
+        Err(_) => Ok(Response::new(Vec::new())),
     }
 }
 

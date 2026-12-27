@@ -231,11 +231,15 @@ mod libusb_impl {
             let code = cur.read_u16::<LittleEndian>().unwrap_or(0);
 
             out.clear();
+            if total_len > 12 && total_len < 512 * 1024 * 1024 {
+                out.reserve(total_len.saturating_sub(12));
+            }
             out.extend_from_slice(&header_buf[12..n]);
+            let mut chunk = vec![0u8; 256 * 1024];
+            let data_timeout = Duration::from_millis(5000);
             while out.len() + 12 < total_len {
-                let mut chunk = vec![0u8; 128 * 1024];
                 let m = handle
-                    .read_bulk(ep_in, &mut chunk, TIMEOUT)
+                    .read_bulk(ep_in, &mut chunk, data_timeout)
                     .map_err(|e| PtpError::Disconnected(format!("libusb read_bulk cont: {e}")))?;
                 if m == 0 {
                     break;
