@@ -1008,7 +1008,7 @@ dependencies = [
 
 [[package]]
 name = "fujicam-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1022,14 +1022,14 @@ dependencies = [
 
 [[package]]
 name = "fujicam-dshow"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "fujicam-ptp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "byteorder",
  "parking_lot",
@@ -1044,7 +1044,7 @@ dependencies = [
 
 [[package]]
 name = "fujicam-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "pollster",
@@ -1056,7 +1056,7 @@ dependencies = [
 
 [[package]]
 name = "fujicam-sources"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fujicam-ptp",
  "serde",
@@ -1068,7 +1068,7 @@ dependencies = [
 
 [[package]]
 name = "fujicam-studio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "fujicam-ptp",
@@ -1087,7 +1087,7 @@ dependencies = [
 
 [[package]]
 name = "fujicam-vcam"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "thiserror 2.0.24",

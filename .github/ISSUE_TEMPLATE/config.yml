@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/filippottaviani/fujicam-studio/discussions
+    about: OS troubleshooting, LUT/recipe sharing, and community camera compatibility chat
+  - name: Contribution Guide
+    url: https://github.com/filippottaviani/fujicam-studio/blob/main/CONTRIBUTING.md
+    about: Hardware-free development setup, justfile recipes, and PR checks

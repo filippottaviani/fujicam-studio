@@ -1,0 +1,67 @@
+title: "[OS Troubleshooting] "
+labels: ["help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for asking! Fill in your environment and what you already tried so the community can help faster.
+        For reproducible bugs in the app, please open a **Bug Report** issue instead.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux (specify distro below)
+        - macOS
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FujiCam Studio version / commit
+      placeholder: "e.g. v0.2.0 or commit 0dfac94"
+    validations:
+      required: true
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Area
+      options:
+        - App launch / build / mock mode
+        - Fujifilm USB connection (WinUSB / libusb / WPD)
+        - Wi-Fi PTP/IP
+        - Micro-HDMI / UVC capture card
+        - Windows DirectShow virtual camera
+        - Windows 11 Camera app / Media Foundation
+        - Linux v4l2loopback virtual camera
+        - macOS POSIX shared memory / CoreMediaIO
+        - SD card browser / downloader
+        - Preview, GPU, or color grading issue
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Camera, capture card, and connection mode
+      placeholder: "e.g. X-T30 FW 2.01, USB-C X WEBCAM via WinUSB; or Chart 4:3 / Mock X-T30"
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is happening?
+      description: Include exact error messages, app status banner, or console output.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you already tried?
+      placeholder: "e.g. Ran `just probe-mock`, reinstalled the DirectShow DLL, checked `fujicam-cli devices`..."
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment details
+      description: GPU/driver, distro/kernel, OBS/Discord/Zoom/browser versions, or anything else relevant.
+      render: text

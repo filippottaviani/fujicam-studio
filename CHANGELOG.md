@@ -2,6 +2,14 @@
 
 All notable changes to **FujiCam Studio** will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Hardware-free desktop startup flags & env vars:** `--mock` / `FUJICAM_MOCK=1` (simulated X-T30), `--test-pattern` / `--chart`, and `--source <alias>` / `FUJICAM_SOURCE` (`auto-usb`, `mock-xt30`, `test-pattern`, `uvc:<name>`, `wifi:<ip>`, `usb:<id>`) to launch FujiCam Studio without a physical camera.
+- **Root `justfile`:** grouped recipes for frontend install/build/dev, Rust workspace check/clippy/test, release builds (including DirectShow DLL on Windows), hardware-free desktop launches, CLI mock probes, and virtual-camera setup scripts.
+- **Architecture documentation:** `docs/ARCHITECTURE.md` with end-to-end source → GPU/WGSL → virtual-camera pipeline diagrams, crate map, shared-memory layout, IPC contract, and extension points.
+- **Community infrastructure:** GitHub Discussions enabled with category form templates for OS troubleshooting, LUTs/recipes, and camera compatibility reports, plus `docs/COMMUNITY.md`, issue-template contact links, and starter `good first issue` / `help wanted` tasks.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

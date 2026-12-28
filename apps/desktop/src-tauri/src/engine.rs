@@ -77,9 +77,13 @@ pub struct StudioEngine {
 }
 
 impl StudioEngine {
-    pub fn start() -> Arc<Self> {
+    /// Starts the engine with a caller-selected initial source.
+    ///
+    /// Used by the desktop startup flags (`--mock`, `--test-pattern`,
+    /// `--source ...`) so the app can run without camera hardware.
+    pub fn start_with_source(initial_source: SourceSelection) -> Arc<Self> {
         let settings = Arc::new(RwLock::new(RenderSettings::default()));
-        let desired_source = Arc::new(RwLock::new(SourceSelection::AutoUsb));
+        let desired_source = Arc::new(RwLock::new(initial_source.clone()));
         let vcam_enabled = Arc::new(AtomicBool::new(true));
         let running = Arc::new(AtomicBool::new(true));
         let latest_preview = Arc::new(Mutex::new(None));
@@ -91,10 +95,24 @@ impl StudioEngine {
         let wifi_session: Arc<Mutex<Option<Arc<CameraSession>>>> = Arc::new(Mutex::new(None));
         let last_probe = Arc::new(RwLock::new(None));
 
+        let (initial_connection_state, initial_camera_model) = match &initial_source {
+            SourceSelection::AutoUsb | SourceSelection::UsbDevice { .. } => {
+                ("Ricerca Fujifilm X-T30 via USB-C...", "In attesa di X-T30")
+            }
+            SourceSelection::TestPattern => {
+                ("Pattern di Calibrazione 4:3 Attivo", "Calibration Chart")
+            }
+            SourceSelection::MockXt30 => ("Connessione Mock X-T30 in corso...", "Mock X-T30"),
+            SourceSelection::UvcCapture { .. } => ("Ricerca sorgente UVC / HDMI...", "UVC / HDMI"),
+            SourceSelection::WifiPtpip { .. } => {
+                ("Ricerca X-T30 Wi-Fi (PTP/IP)...", "Wi-Fi PTP/IP (Ricerca)")
+            }
+        };
+
         let initial_telemetry = StudioTelemetry {
-            active_source: SourceSelection::AutoUsb,
-            connection_state: "Ricerca Fujifilm X-T30 via USB-C...".into(),
-            camera_model: "In attesa di X-T30".into(),
+            active_source: initial_source,
+            connection_state: initial_connection_state.into(),
+            camera_model: initial_camera_model.into(),
             firmware_version: "-".into(),
             connection_mode: None,
             battery_percent: None,

@@ -35,7 +35,7 @@ Built with **Rust**, **Tauri v2**, **React 19 / TypeScript**, and **`wgpu`**, it
   - **USB-C PTP** (X-T30 native `X WEBCAM` mode)
   - **Micro-HDMI / UVC Capture Cards** (Windows Media Foundation reader — unlocks **1080p @ 30/60 FPS**!)
   - **Wi-Fi PTP/IP** (`:55740` command / `:55742` MJPEG live view + experimental `0xD208` AF-S trigger)
-  - **Built-in 4:3 Calibration Chart** & **Mock X-T30** mode for developing and testing without hardware.
+  - **Built-in 4:3 Calibration Chart** & **Mock X-T30** mode for developing and testing without hardware — launch directly with `--mock`/`--test-pattern` or `FUJICAM_SOURCE` (see [Run Without Hardware](#run-without-hardware)).
 - **Virtual Camera**
   - **Windows:** 64-bit DirectShow COM filter (`fujicam_dshow.dll`) with lock-free Triple-Buffer shared memory & Standby/Reconnecting slate.
   - **Linux:** `v4l2loopback` YUYV writer (`/dev/video10`).
@@ -68,6 +68,22 @@ See [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) for verified hardware detai
 
 ### Build & Run
 
+The repository ships a root [`justfile`](justfile) that groups frontend, Rust, test, mock-mode, and virtual-camera tasks. Install [`just`](https://just.systems/man/en/) (for example `cargo install just`), then:
+
+```bash
+just frontend-install   # npm ci in apps/desktop
+just build              # release desktop app + CLI (+ DirectShow DLL on Windows)
+just build-cli          # release CLI diagnostic tool
+just check              # cargo check workspace (excluding Windows-only dshow crate)
+just clippy             # clippy -D warnings on core crates
+just test               # core crate tests + desktop startup parser tests
+just test-all           # additionally runs GPU render tests
+just probe-mock         # quick hardware-free CLI probe (mock X-T30, JSON)
+just vcam-setup         # run the virtual-camera setup script for your OS
+```
+
+Equivalent manual commands:
+
 ```bash
 # 1. Build the React frontend
 cd apps/desktop
@@ -75,7 +91,8 @@ npm ci
 npm run build
 cd ../..
 
-# 2. Build the desktop app (with bundled libusb on Windows)
+# 2. Build the desktop app (with bundled libusb on Windows;
+#    on Linux/macOS replace with --features fujicam-ptp/libusb)
 cargo build --release -p fujicam-studio --features fujicam-ptp/libusb-vendored
 
 # 3. Build the Windows DirectShow Virtual Camera DLL (Windows only)
@@ -89,21 +106,49 @@ Register the Virtual Camera on Windows (requires Administrator / UAC):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/register-vcam.ps1
+# or: just vcam-setup
 ```
 
 On Linux, configure `v4l2loopback` and udev rules:
 
 ```bash
 sudo ./scripts/setup-linux-vcam.sh
+# or: just vcam-setup
 ```
 
-Run a quick diagnostic without hardware:
+### Run Without Hardware
+
+The desktop app can start directly on a synthetic source, without a Fujifilm camera attached:
+
+```bash
+# Simulated X-T30 PTP session (probe report, battery, live-view frame cycle)
+cargo run -p fujicam-studio -- --mock
+# or: just run-mock
+# or: FUJICAM_MOCK=1 cargo run -p fujicam-studio
+# or: FUJICAM_SOURCE=mock-xt30 cargo run -p fujicam-studio
+
+# Built-in 1024x768 4:3 ColorChecker / luma / focus calibration chart
+cargo run -p fujicam-studio -- --test-pattern
+# or: just run-chart
+# or: FUJICAM_SOURCE=chart cargo run -p fujicam-studio
+
+# Explicit source aliases (CLI takes priority over FUJICAM_SOURCE / FUJICAM_MOCK)
+cargo run -p fujicam-studio -- --source "uvc:Elgato Cam Link 4K"
+cargo run -p fujicam-studio -- --source wifi:192.168.0.1
+```
+
+Supported `--source` / `FUJICAM_SOURCE` aliases: `auto-usb`, `test-pattern` (`chart`, `pattern`), `mock-xt30` (`mock`), `uvc:<device_name>`, `wifi:<ip>`, and `usb:<device_id>`. The source can still be changed at any time from the desktop UI.
+
+Quick CLI diagnostic without hardware:
 
 ```bash
 ./target/release/fujicam-cli probe --mock
+# or: just probe-mock
 ```
 
 ## Architecture
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the end-to-end pipeline diagram (source → decoding → wgpu/WGSL GPU passes → virtual camera and preview IPC), crate responsibilities, shared-memory layout, and extension points.
 
 | Path | Description |
 |---|---|
@@ -115,9 +160,11 @@ Run a quick diagnostic without hardware:
 | `crates/fujicam-cli` | CLI hardware probe, FPS benchmark, and recipe export |
 | `apps/desktop` | Tauri v2 + React 19 / TypeScript Bento desktop UI & local PNG/AVI recorder |
 
-## Contributing
+## Community & Contributing
 
-Contributions are welcome — especially **camera compatibility reports** from other Fujifilm X-Series and GFX owners! Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request.
+Join **[GitHub Discussions](https://github.com/filippottaviani/fujicam-studio/discussions)** for OS troubleshooting, LUT/recipe sharing, and camera compatibility chat — see [`docs/COMMUNITY.md`](docs/COMMUNITY.md) for the categories and form conventions.
+
+Contributions are welcome — especially **camera compatibility reports** from other Fujifilm X-Series and GFX owners, and contributors picking up [`good first issue`](https://github.com/filippottaviani/fujicam-studio/labels/good%20first%20issue) or [`help wanted`](https://github.com/filippottaviani/fujicam-studio/labels/help%20wanted) tasks. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 

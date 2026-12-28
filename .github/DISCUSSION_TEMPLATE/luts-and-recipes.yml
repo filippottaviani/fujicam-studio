@@ -1,0 +1,51 @@
+title: "[LUT / Recipe] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share a custom `.cube` LUT, a Fujifilm-inspired film recipe, or a Studio preset!
+        Please only upload LUTs/recipes you created or have permission to distribute.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you sharing?
+      options:
+        - Custom .cube LUT
+        - X-Trans IV C1-C7 film recipe
+        - FujiCam Studio look / grading preset
+        - Request for a specific film simulation look
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Name / inspiration
+      placeholder: "e.g. Classic Chrome Golden Hour, Kodak Portra-ish"
+    validations:
+      required: true
+  - type: input
+    id: tested
+    attributes:
+      label: Tested with
+      description: Camera body and firmware, or "Chart 4:3 / Mock X-T30" if no hardware.
+      placeholder: "e.g. X-T30 FW 2.01 + Chart 4:3"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Recipe or LUT details
+      description: Paste C1–C7 JSON (from `fujicam-cli recipes --export`), grading slider values, .cube size/link, or attachment.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Usage notes, license, and attribution
+      placeholder: "Suggested exposure/WB tweaks, LUT license (e.g. CC BY 4.0), source/inspiration..."
+  - type: textarea
+    id: preview
+    attributes:
+      label: Screenshots or before/after notes
+      description: Drag and drop images into this discussion after creating it, or describe the look here.

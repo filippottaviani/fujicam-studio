@@ -1,0 +1,74 @@
+title: "[Camera Compatibility] <Model> (FW <version>)"
+labels: ["camera-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping expand FujiCam Studio camera support!
+        If you want your report tracked as an issue, please use the **Camera Compatibility Report** issue template as well.
+  - type: input
+    id: model
+    attributes:
+      label: Camera model & firmware
+      placeholder: "e.g. FUJIFILM X-T30 II, FW 2.02"
+    validations:
+      required: true
+  - type: input
+    id: pid
+    attributes:
+      label: USB Vendor/Product ID (if known)
+      placeholder: "e.g. 04CB:02ED"
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport tested
+      options:
+        - USB-C (libusb / WinUSB)
+        - USB-C (Windows WPD)
+        - Wi-Fi PTP/IP
+        - Micro-HDMI / UVC capture card
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Camera USB mode
+      options:
+        - X WEBCAM
+        - USB RAW CONV. / BACKUP RESTORE
+        - USB CARD READER
+        - Wireless (Wi-Fi)
+        - Not applicable / unknown
+    validations:
+      required: true
+  - type: input
+    id: liveview
+    attributes:
+      label: Live View resolution, FPS, and stability
+      placeholder: "e.g. 1024x768 @ 11.7 FPS, stable 5 min; or crashes after 10 s"
+    validations:
+      required: true
+  - type: textarea
+    id: probe_json
+    attributes:
+      label: Output of `fujicam-cli probe --json`
+      description: Remove your camera serial number if you prefer to keep it private. Mandatory for tracking real support.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional notes
+      placeholder: "Battery readout, mode detection, warnings, SD download, virtual camera behavior..."

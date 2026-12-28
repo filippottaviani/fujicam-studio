@@ -2,6 +2,7 @@
 
 mod engine;
 mod recorder;
+mod startup;
 
 use engine::{
     catalog_data, list_hardware_sources, register_vcam, StudioEngine, StudioPreset, StudioTelemetry,
@@ -284,7 +285,16 @@ fn main() {
         )
         .init();
 
-    let engine = StudioEngine::start();
+    let initial_source = match startup::startup_source_from_process() {
+        Ok(source) => source,
+        Err(message) => {
+            tracing::error!("{message}");
+            eprintln!("FujiCam Studio: {message}");
+            std::process::exit(2);
+        }
+    };
+    tracing::info!("Sorgente iniziale desktop: {initial_source:?}");
+    let engine = StudioEngine::start_with_source(initial_source);
 
     tauri::Builder::default()
         .manage(engine)
