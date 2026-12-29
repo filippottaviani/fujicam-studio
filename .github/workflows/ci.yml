@@ -73,3 +73,7 @@ jobs:
       - name: Build Windows DirectShow Virtual Camera DLL
         if: matrix.os == 'windows-latest'
         run: cargo build --release -p fujicam-dshow
+
+      - name: Build & self-test macOS Camera Extension (hardware-free, ad-hoc)
+        if: matrix.os == 'macos-latest'
+        run: bash scripts/test-macos-vcam.sh

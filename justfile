@@ -112,7 +112,27 @@ vcam-setup:
 # Configure the virtual camera for the current OS (DirectShow / v4l2loopback / macOS hints)
 [macos]
 vcam-setup:
-    ./scripts/setup-macos.sh
+    bash scripts/setup-macos.sh
+
+# Build the macOS host app + CoreMediaIO Camera Extension + offline self-test (no install)
+[macos]
+vcam-macos-build:
+    bash scripts/build-macos-vcam.sh
+
+# Run the hardware-free macOS SHM / scaling / slate self-test (no extension install)
+[macos]
+vcam-macos-test:
+    bash scripts/test-macos-vcam.sh
+
+# Install the macOS virtual camera into /Applications and request extension activation
+[macos]
+vcam-macos-install:
+    bash scripts/install-macos-vcam.sh
+
+# Deactivate and uninstall the macOS virtual camera and host app
+[macos]
+vcam-macos-uninstall:
+    bash scripts/uninstall-macos-vcam.sh
 
 # Unregister the Windows DirectShow virtual camera (UAC prompt)
 [windows]

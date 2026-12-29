@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Optional SANDBOX=1 template. The App Sandbox blocks /tmp access, so the
+         current SHM reader cannot reach /tmp/fujicam_studio_video.shm in this
+         configuration. Keep for future app-group/container SHM transport. -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <key>com.apple.security.application-groups</key>
+    <array>
+        <string>@EXT_GROUP@</string>
+    </array>
+</dict>
+</plist>

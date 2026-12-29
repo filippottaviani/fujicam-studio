@@ -39,7 +39,8 @@ Built with **Rust**, **Tauri v2**, **React 19 / TypeScript**, and **`wgpu`**, it
 - **Virtual Camera**
   - **Windows:** 64-bit DirectShow COM filter (`fujicam_dshow.dll`) with lock-free Triple-Buffer shared memory & Standby/Reconnecting slate.
   - **Linux:** `v4l2loopback` YUYV writer (`/dev/video10`).
-  - **macOS:** POSIX shared memory triple-buffer (`/tmp/fujicam_studio_video.shm`).
+  - **macOS:** Swift CoreMediaIO Camera Extension (`FujiCam Virtual Camera`, 1080p/720p YUY2 @ 30 fps) embedded in a minimal host app, reading the POSIX shared-memory triple-buffer (`/tmp/fujicam_studio_video.shm`) and serving Standby/Reconnecting slates.
+  - **Local macOS contributor workflow:** CLI build + offline SHM/scaling/slate self-test without a physical camera or Apple Developer account; real activation/distribution requires Developer ID signing and notarization (see [`driver/macos-camera-extension/README.md`](driver/macos-camera-extension/README.md)).
 
 ## Camera Setup (Fujifilm X-T30)
 
@@ -64,7 +65,7 @@ See [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) for verified hardware detai
 - **Node.js 22+** & **npm**
 - **Windows:** MinGW-w64 (UCRT) or MSVC build tools + WebView2 runtime
 - **Linux:** `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libusb-1.0-0-dev pkg-config libgtk-3-dev`
-- **macOS:** `brew install libusb pkg-config`
+- **macOS:** Xcode Command Line Tools (`xcode-select --install`) for the Swift Camera Extension, plus `brew install libusb pkg-config`
 
 ### Build & Run
 
@@ -80,6 +81,10 @@ just test               # core crate tests + desktop startup parser tests
 just test-all           # additionally runs GPU render tests
 just probe-mock         # quick hardware-free CLI probe (mock X-T30, JSON)
 just vcam-setup         # run the virtual-camera setup script for your OS
+just vcam-macos-build   # (macOS) build host app + Camera Extension + offline test
+just vcam-macos-test    # (macOS) offline SHM/scaling/slate self-test, no install
+just vcam-macos-install # (macOS) copy app to /Applications and request activation
+just vcam-macos-uninstall # (macOS) deactivate extension and remove the app
 ```
 
 Equivalent manual commands:
@@ -115,6 +120,33 @@ On Linux, configure `v4l2loopback` and udev rules:
 sudo ./scripts/setup-linux-vcam.sh
 # or: just vcam-setup
 ```
+
+### macOS Virtual Camera (CoreMediaIO Camera Extension)
+
+The macOS virtual camera lives in [`driver/macos-camera-extension`](driver/macos-camera-extension/README.md). It builds with the Command Line Tools (no Xcode project required), publishes `1920x1080` and `1280x720` packed YUY2 at 30 fps, reads `/tmp/fujicam_studio_video.shm` using the unchanged `SHM_VERSION=1` contract, and renders the Standby/Reconnecting slate when the writer is absent or invalid.
+
+```bash
+# Build the host app + embedded extension + offline tool (no Apple account needed)
+./scripts/build-macos-vcam.sh
+# or: just vcam-macos-build
+
+# Hardware-free self-test of SHM validation, YUY2 scaling, and slate rendering
+./scripts/test-macos-vcam.sh
+# or: just vcam-macos-test
+
+# Build (unless SKIP_BUILD=1), copy to /Applications, request activation
+./scripts/install-macos-vcam.sh
+# or: just vcam-macos-install
+# Approve in System Settings > General > Login Items & Extensions > Camera Extensions.
+
+# Deactivate and remove
+./scripts/uninstall-macos-vcam.sh
+# or: just vcam-macos-uninstall
+```
+
+The host app (`/Applications/FujiCamStudioVcam.app`) also has **Activate / Deactivate / Status / Open Login Items & Extensions** buttons and CLI flags `--activate`, `--deactivate`, `--status` (plus `--help`).
+
+**Signing and activation limits:** The default build is ad-hoc signed (`SIGN_IDENTITY=-`, placeholder empty `TEAM_ID`). It builds and runs the offline self-test locally, but stock macOS 13+ with full SIP normally refuses to activate third-party system extensions unless they are signed with a Developer ID Application certificate and notarized. Local experiments may use `DEV_MODE=1 ./scripts/install-macos-vcam.sh` (`systemextensionsctl developer on`) and/or reduced SIP, which weaken system security and are not a supported user install path. For distribution, set e.g. `SIGN_IDENTITY="Developer ID Application: Your Name (ABCDE12345)" TEAM_ID="ABCDE12345"` with your own values (placeholders shown), then notarize and staple as described in the driver README. The extension is intentionally not App Sandboxed because the sandbox blocks `/tmp` SHM; a sandbox-compatible app-group/container SHM path is a future hardening follow-up.
 
 ### Run Without Hardware
 
@@ -157,6 +189,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the end-to-end pipeline d
 | `crates/fujicam-render` | Headless `wgpu` compute pipeline (Catmull-Rom 16:9, AMD CAS, 3D LUT `.cube`, histogram, Focus Peaking, Zebras) |
 | `crates/fujicam-vcam` | Cross-platform virtual camera IPC (Win32 triple-buffer SHM, Linux `v4l2loopback`, macOS POSIX SHM) |
 | `driver/windows-dshow` | 64-bit Windows DirectShow COM filter (`fujicam_dshow.dll`) |
+| `driver/macos-camera-extension` | Swift CoreMediaIO Camera Extension + minimal host app, CLI build/test/install/uninstall scripts, offline self-test |
 | `crates/fujicam-cli` | CLI hardware probe, FPS benchmark, and recipe export |
 | `apps/desktop` | Tauri v2 + React 19 / TypeScript Bento desktop UI & local PNG/AVI recorder |
 

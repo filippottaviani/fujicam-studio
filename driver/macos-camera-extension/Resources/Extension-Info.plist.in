@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>FujiCam Studio Camera Extension</string>
+    <key>CFBundleExecutable</key>
+    <string>@EXT_EXECUTABLE@</string>
+    <key>CFBundleIdentifier</key>
+    <string>@EXT_BUNDLE_ID@</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>FujiCam Studio Camera Extension</string>
+    <key>CFBundlePackageType</key>
+    <string>SYSX</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@BUILD@</string>
+    <key>CMIOExtension</key>
+    <dict>
+        <key>CMIOExtensionMachServiceName</key>
+        <string>@MACH_SERVICE@</string>
+    </dict>
+    <key>LSMinimumSystemVersion</key>
+    <string>@MIN_MACOS@</string>
+    <key>NSSystemExtensionUsageDescription</key>
+    <string>Publishes the FujiCam Virtual Camera, which displays the YUY2 video stream produced by FujiCam Studio.</string>
+</dict>
+</plist>

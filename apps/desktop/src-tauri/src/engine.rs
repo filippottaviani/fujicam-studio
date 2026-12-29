@@ -632,7 +632,7 @@ impl StudioEngine {
             .map_err(|e| format!("Impossibile creare {}: {e}", dest_dir.display()))?;
 
         let bytes = session.download_object(handle).map_err(|e| e.to_string())?;
-        let safe_name = filename.replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+        let safe_name = sanitize_sd_filename(&filename, handle);
         let target = dest_dir.join(safe_name);
         std::fs::write(&target, &bytes)
             .map_err(|e| format!("Scrittura {} fallita: {e}", target.display()))?;
@@ -667,9 +667,7 @@ impl StudioEngine {
                 continue;
             };
             let bytes = session.download_object(h).map_err(|e| e.to_string())?;
-            let safe_name = meta
-                .filename
-                .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+            let safe_name = sanitize_sd_filename(&meta.filename, h);
             let target = dest_dir.join(safe_name);
             std::fs::write(&target, &bytes)
                 .map_err(|e| format!("Scrittura {} fallita: {e}", target.display()))?;
@@ -767,13 +765,26 @@ pub fn register_vcam(unregister: bool) -> Result<bool, String> {
         if is_virtual_cam_registered() {
             Ok(true)
         } else {
-            Err("Su macOS il buffer POSIX /tmp/fujicam_studio_video.shm è attivo: installa la CoreMediaIO Extension per esporre la webcam di sistema.".into())
+            Err("Su macOS il buffer POSIX /tmp/fujicam_studio_video.shm è attivo, ma la CoreMediaIO Camera Extension non risulta installata. Esegui `bash scripts/install-macos-vcam.sh` e approva l'estensione in Impostazioni di Sistema > Generali > Elementi di apertura ed estensioni > Estensioni fotocamera. Su macOS con SIP completo l'attivazione richiede firma Developer ID e notarizzazione: vedi driver/macos-camera-extension/README.md.".into())
         }
     }
     #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
         let _ = unregister;
         Ok(false)
+    }
+}
+
+fn sanitize_sd_filename(raw: &str, handle: u32) -> String {
+    let cleaned: String = raw
+        .trim()
+        .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|', '\0'], "_")
+        .trim_end_matches(['.', ' '])
+        .to_string();
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        format!("file_{handle}.bin")
+    } else {
+        cleaned
     }
 }
 

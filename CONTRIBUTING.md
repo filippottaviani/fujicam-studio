@@ -67,6 +67,7 @@ For architecture details and extension points, see [`docs/ARCHITECTURE.md`](docs
    cargo test -p fujicam-studio --bin fujicam-studio
    npm --prefix apps/desktop run build
    ```
+   On macOS, changes touching `driver/macos-camera-extension` or `crates/fujicam-vcam/src/shm_macos.rs` should also run `bash scripts/test-macos-vcam.sh` (ad-hoc Swift build plus the hardware-free SHM/scaling/slate self-test; no Apple Developer account or physical camera required).
 3. **Hardware safety:** Never send undocumented Fujifilm vendor opcodes without a data phase (for example, `0x900C` / `0x900D` without data phase can stall the X-T30 USB bulk pipe until a battery pull). Always start discovery with read-only `GetDevicePropDesc (0x1014)` / `GetDevicePropValue (0x1015)`.
 4. Clearly note in your PR description whether changes were verified on **real hardware**, **mock/test pattern**, or **compile-only**.
 5. For questions, OS troubleshooting, LUT/recipe sharing, and broader camera compatibility discussion, use [GitHub Discussions](https://github.com/filippottaviani/fujicam-studio/discussions) (see [`docs/COMMUNITY.md`](docs/COMMUNITY.md)). Look for [`good first issue`](https://github.com/filippottaviani/fujicam-studio/labels/good%20first%20issue) and [`help wanted`](https://github.com/filippottaviani/fujicam-studio/labels/help%20wanted) labels if you are looking for a starting point.

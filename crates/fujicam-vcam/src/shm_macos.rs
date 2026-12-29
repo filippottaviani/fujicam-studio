@@ -12,6 +12,8 @@ use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const MACOS_SHM_PATH: &str = "/tmp/fujicam_studio_video.shm";
+pub const MACOS_VCAM_APP_PATH: &str = "/Applications/FujiCamStudioVcam.app";
+pub const MACOS_VCAM_EXTENSION_ID: &str = "org.fujicam.studio.vcam.camera";
 
 const PROT_READ: i32 = 0x1;
 const PROT_WRITE: i32 = 0x2;
@@ -30,15 +32,27 @@ extern "C" {
 }
 
 /// Checks if a CoreMediaIO FujiCam extension / DAL plugin is installed on macOS.
+///
+/// This is a best-effort filesystem check: the host app is installed by
+/// `scripts/install-macos-vcam.sh` into `/Applications` and embeds the Camera
+/// Extension. Actual activation/approval is managed by macOS
+/// (`systemextensionsctl list` or the host app's `--status` flag).
 pub fn check_cmio_registered() -> bool {
-    Path::new("/Library/CoreMediaIO/Plug-Ins/DAL/FujiCamVirtualCam.plugin").exists()
-        || Path::new("/Library/SystemExtensions").exists()
-            && fs::read_dir("/Library/SystemExtensions")
-                .map(|rd| {
-                    rd.flatten()
-                        .any(|e| e.file_name().to_string_lossy().contains("fujicam"))
-                })
-                .unwrap_or(false)
+    let embedded_extension = Path::new(MACOS_VCAM_APP_PATH)
+        .join("Contents/Library/SystemExtensions")
+        .join(format!("{MACOS_VCAM_EXTENSION_ID}.systemextension"));
+    if embedded_extension.exists()
+        || Path::new("/Library/CoreMediaIO/Plug-Ins/DAL/FujiCamVirtualCam.plugin").exists()
+    {
+        return true;
+    }
+    Path::new("/Library/SystemExtensions").exists()
+        && fs::read_dir("/Library/SystemExtensions")
+            .map(|rd| {
+                rd.flatten()
+                    .any(|e| e.file_name().to_string_lossy().contains("fujicam"))
+            })
+            .unwrap_or(false)
 }
 
 /// POSIX file-backed triple-buffer shared memory writer for macOS CoreMediaIO Camera Extension.

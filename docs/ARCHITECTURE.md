@@ -31,7 +31,8 @@ flowchart LR
     DS["driver/windows-dshow<br/>fujicam_dshow.dll<br/>C++ DirectShow COM filter"]
     APPS["OBS / Discord / Zoom<br/>Meet / Teams"]
     V4L2["Linux v4l2loopback<br/>/dev/video10 YUYV"]
-    MAC["macOS POSIX SHM<br/>/tmp/fujicam_studio_video.shm"]
+    MAC["macOS POSIX SHM<br/>/tmp/fujicam_studio_video.shm<br/>SHM_VERSION=1, 3x 1080p YUY2 slots"]
+    MCAM["driver/macos-camera-extension<br/>Swift CoreMediaIO Camera Extension<br/>+ FujiCamStudioVcam host app<br/>1920x1080 / 1280x720 yuvs @ 30 fps<br/>Standby / Reconnecting slate"]
     UI["apps/desktop<br/>Tauri v2 + React 19 + TypeScript<br/>Viewfinder, color/framing/camera/SD panels"]
 
     USB --> PTP
@@ -48,7 +49,7 @@ flowchart LR
     RENDER --> VCAM
     VCAM --> SHM --> DS --> APPS
     VCAM --> V4L2
-    VCAM --> MAC
+    VCAM --> MAC --> MCAM --> APPS
     UI <-->|"Tauri commands + binary preview fetch"| ENGINE
 ```
 
@@ -65,6 +66,7 @@ A `CameraSession` (or `TestPatternGenerator`) produces a `RawVideoFrame`; `Studi
 | `crates/fujicam-render` | Headless wgpu render engine: framing, color grading, 3D LUT, CAS, preview overlays, histogram, YUY2 conversion | `GpuRenderEngine`, `RenderSettings`, `RenderedFrame`, `Lut3D`, `builtin_lut_catalog`, `rgba_to_yuy2` |
 | `crates/fujicam-vcam` | Cross-platform virtual camera writer and registration helpers | `VirtualCamWriter`, `SharedVideoHeader`, `VirtualCamStatus`, `is_virtual_cam_registered` |
 | `driver/windows-dshow` | 64-bit Windows DirectShow COM source filter reading the shared-memory ring buffer | `DllGetClassObject`, `DllRegisterServer`, `src/dshow_filter.cpp` |
+| `driver/macos-camera-extension` | Swift CoreMediaIO Camera Extension (`.systemextension`) + minimal host helper app, CLI build/install/uninstall/test scripts, offline YUY2/SHM/slate self-test | `Sources/Extension/CameraExtension.swift`, `FramePump.swift`, `SHMReader.swift`, `SlateRenderer.swift`, `Sources/Host/main.swift` |
 | `crates/fujicam-cli` | Hardware-free/real diagnostic CLI: device list, probe (text/JSON), live-view benchmarks, protocol probes, recipe export | `fujicam-cli probe --mock --json`, `fujicam-cli devices`, `fujicam-cli recipes --export` |
 | `apps/desktop/src-tauri` | Desktop backend: engine thread, Tauri commands, system tray, recorder, startup flags | `StudioEngine`, `main.rs`, `engine.rs`, `recorder.rs`, `startup.rs` |
 | `apps/desktop` | React 19 + TypeScript UI, Vite build, binary preview rendering | `src/App.tsx`, `src/lib/bridge.ts`, `src/components/` |
@@ -78,6 +80,7 @@ fujicam-render            (independent; wgpu + WGSL)
 fujicam-vcam              (independent; OS shared memory / V4L2)
 fujicam-studio (Tauri) ───► fujicam-ptp, fujicam-sources, fujicam-render, fujicam-vcam
 driver/windows-dshow ─────► C++ filter compiled into fujicam_dshow.dll (shares SHM layout with fujicam-vcam)
+driver/macos-camera-extension ─► Swift Camera Extension + host app (shares SHM layout with fujicam-vcam)
 ```
 
 ## 1. Source Ingestion (`fujicam-ptp` + `fujicam-sources`)
@@ -147,7 +150,7 @@ Other engine entry points used by Tauri commands:
 - `connect_wifi_hybrid`, `trigger_autofocus`, `set_camera_property` — Wi-Fi PTP/IP control.
 - `list_sd_objects`, `get_sd_thumbnail`, `download_sd_file`, `download_sd_objects` — SD card browser/downloader via the active USB session, run through `spawn_blocking` in `main.rs`; thumbnails are cached in memory.
 - `take_photo_snapshot`, `set_recording` — local PNG / MJPEG AVI capture under `~/Pictures/FujiCam Studio` with OneDrive/Downloads fallback.
-- `register_vcam` — platform-specific elevation/registration helper (Windows UAC `regsvr32`, Linux/macOS status check).
+- `register_vcam` — platform-specific elevation/registration helper (Windows UAC `regsvr32`, Linux status check, macOS Camera Extension status check + `scripts/install-macos-vcam.sh` guidance).
 
 The main window hides to the system tray on close so the virtual camera keeps streaming.
 
@@ -184,7 +187,7 @@ The CPU then copies both textures into padded buffers, strips row padding, and r
 
 LUT files are resolved by `resolve_lut_by_id_or_path` (built-in id or `.cube` path) and cached/uploaded as a 3D texture when the active LUT changes.
 
-## 4. Virtual Camera Output (`fujicam-vcam` + `driver/windows-dshow`)
+## 4. Virtual Camera Output (`fujicam-vcam` + platform drivers)
 
 The virtual camera contract is a **1920×1080 max, 3-slot, lock-free triple buffer** of YUY2 frames, always converted from the clean post-CAS frame:
 
@@ -192,11 +195,11 @@ The virtual camera contract is a **1920×1080 max, 3-slot, lock-free triple buff
 |---|---|---|
 | **Windows** | `WinSharedMemoryWriter`: Win32 file mapping `Local\FujiCamStudio_VideoShm_v1`, event `Local\FujiCamStudio_FrameEvt_v1`, atomic header (`magic=0x46554A49` `"FUJI"`, `version=1`, `state` 0 Standby / 1 Streaming / 2 Reconnecting, `write_index`, `frame_seq`, `timestamp_100ns`, width/height/FPS, `PIXFMT_YUY2`), followed by 3 × `1920×1080×2` byte slots. | `fujicam_dshow.dll` (built from `driver/windows-dshow`), a 64-bit DirectShow COM filter (`CLSID {8F4C7F92-4E3B-4A91-9D6B-2F1E8A30C5D1}`) registered via `regsvr32` (`scripts/register-vcam.ps1`). Apps enumerate it as **FujiCam Virtual Camera**. When the stream is not live it serves a Standby/Reconnecting slate. |
 | **Linux** | `v4l2_linux.rs`: finds a `v4l2loopback` device (preferring label `FujiCam Virtual Camera`) and writes YUYV frames via V4L2 output format negotiation. | Any V4L2 app reading `/dev/video10` (created by `scripts/setup-linux-vcam.sh`). |
-| **macOS** | `shm_macos.rs`: POSIX file-backed SHM at `/tmp/fujicam_studio_video.shm` using the same header/triple-buffer layout. | Not yet shipped; intended to be read by a CoreMediaIO Camera Extension / DAL plugin. |
+| **macOS** | `shm_macos.rs`: POSIX file-backed SHM at `/tmp/fujicam_studio_video.shm` using the same 72-byte header + 3 × `1920×1080×2` slot layout (`SHM_VERSION=1`). | `driver/macos-camera-extension`: Swift `CMIOExtensionProvider`-based `.systemextension` embedded in the minimal `FujiCamStudioVcam.app` host. It advertises `1920x1080` and `1280x720` packed YUY2 (`kCVPixelFormatType_422YpCbCr8_yuvs`, FourCC `yuvs`) at 30 fps, validates/maps the SHM file read-only, scales in YUY2 macropixels when needed, and serves the Standby/Reconnecting slate when SHM is missing/invalid/not streaming. A 30 fps `DispatchSourceTimer` on a serial queue sends host-clock-timed `CMSampleBuffer`s; `stopStream()` cancels the timer and releases pools. The host helper activates/deactivates/statuses the extension through `OSSystemExtensionManager` (`--activate` / `--deactivate` / `--status` + AppKit window) and is built/signed with `scripts/build-macos-vcam.sh` (`VERSION`, `BUILD`, `ARCHS`, `SIGN_IDENTITY`, `TEAM_ID`, `SANDBOX`). The extension is intentionally non-sandboxed because App Sandbox blocks `/tmp`; ad-hoc builds are for local development/offline self-test, while stock macOS activation requires Developer ID signing + notarization (or reduced SIP for experiments). |
 
 Windows 11 probes (`mf_vcam_windows.rs`) check whether `MFCreateVirtualCamera` is available in `mfsensorgroup.dll` at runtime. Classic DirectShow filters do not appear in the UWP Windows 11 Camera app; a Media Foundation backend is an open contribution area.
 
-The shared header layout is mirrored in both Rust (`SharedVideoHeader` in `fujicam-vcam`) and C++ (`SharedVideoHeader` in `dshow_filter.cpp`). Any change to that struct requires updating both sides and bumping `SHM_VERSION`.
+The shared header layout is mirrored in Rust (`SharedVideoHeader` in `fujicam-vcam`), C++ (`SharedVideoHeader` in `dshow_filter.cpp`), and Swift (`FujiCamConfig` constants + explicit byte offsets in `SHMReader.swift`). Any change to that contract requires updating all three sides and bumping `SHM_VERSION` (kept at `1`; the macOS extension did not require a header bump). The Linux and macOS writers are unchanged by the Camera Extension addition.
 
 ## 5. Frontend and IPC (`apps/desktop`)
 
@@ -229,12 +232,13 @@ In a plain browser (without Tauri runtime), `bridge.ts` falls back to in-memory 
 - **New camera body:** implement/verify discovery and Live View handling in `fujicam-ptp`, add PID/model hints in `protocol.rs`, then record results in `docs/COMPATIBILITY.md`.
 - **New video source:** add a `SourceSelection` variant and reader in `fujicam-sources`, wire the match arm in `StudioEngine::pipeline_loop`, and mirror the enum in `apps/desktop/src/types/studio.ts`.
 - **New LUT / grading control:** add procedural LUT in `cube_loader.rs` (or improve `.cube` parsing), extend `RenderSettings` and `GradeUniforms`, and update `shader.wgsl` plus the React controls.
-- **New virtual-camera backend:** implement a writer in `fujicam-vcam` and plug it into `VirtualCamWriter`; for Windows 11 Media Foundation use `mf_vcam_windows.rs` as the capability probe starting point.
+- **New virtual-camera backend:** implement a writer in `fujicam-vcam` and plug it into `VirtualCamWriter`; for Windows 11 Media Foundation use `mf_vcam_windows.rs` as the capability probe starting point. For macOS Camera Extension work, see `driver/macos-camera-extension/README.md` (self-test: `scripts/test-macos-vcam.sh`; sandbox/container SHM and Developer ID notarization are open follow-ups).
 - **New UI panel:** add a component under `apps/desktop/src/components/`, expose data through a Tauri command in `main.rs`, and keep `bridge.ts` typed with `src/types/studio.ts`.
 
 ## Related Documents
 
 - [`README.md`](../README.md) — features, build/run quickstart, platform setup.
+- [`driver/macos-camera-extension/README.md`](../driver/macos-camera-extension/README.md) — macOS Camera Extension build, self-test, signing/notarization, and install/uninstall notes.
 - [`CONTRIBUTING.md`](../CONTRIBUTING.md) — hardware-free development, PR checks, hardware safety rules.
 - [`docs/COMPATIBILITY.md`](COMPATIBILITY.md) — verified and untested camera bodies.
 - [`docs/COMMUNITY.md`](COMMUNITY.md) — GitHub Discussions categories and templates.
