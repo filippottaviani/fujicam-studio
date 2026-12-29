@@ -865,17 +865,15 @@ fn compute_histogram_64(rgba: &[u8]) -> RgbHistogram {
 }
 
 /// Fast BT.709 RGBA8 -> YUY2 (`Y0 U0 Y1 V0`, 2 bytes/pixel) converter for Windows DirectShow Virtual Camera.
+///
+/// Supply even-width rows. Each pair shares one U and one V sample, so an
+/// incomplete pair at the end of the buffer is ignored.
 pub fn rgba_to_yuy2(rgba: &[u8], yuy2_out: &mut Vec<u8>) {
-    let num_pixels = rgba.len() / 4;
+    let pairs = rgba.as_chunks::<8>().0;
     yuy2_out.clear();
-    yuy2_out.resize(num_pixels * 2, 0);
+    yuy2_out.resize(pairs.len() * 4, 0);
 
-    for (pair_rgba, dst) in rgba
-        .as_chunks::<8>()
-        .0
-        .iter()
-        .zip(yuy2_out.as_chunks_mut::<4>().0.iter_mut())
-    {
+    for (pair_rgba, dst) in pairs.iter().zip(yuy2_out.as_chunks_mut::<4>().0.iter_mut()) {
         let r0 = pair_rgba[0] as i32;
         let g0 = pair_rgba[1] as i32;
         let b0 = pair_rgba[2] as i32;
@@ -891,7 +889,8 @@ pub fn rgba_to_yuy2(rgba: &[u8], yuy2_out: &mut Vec<u8>) {
         let gm = (g0 + g1) >> 1;
         let bm = (b0 + b1) >> 1;
 
-        let u = (((-26 * rm - 87 * gm + 112 * bm + 128) >> 8) + 128).clamp(16, 240) as u8;
+        // Keep the rounded chroma weights zero-sum so every gray stays neutral.
+        let u = (((-26 * rm - 86 * gm + 112 * bm + 128) >> 8) + 128).clamp(16, 240) as u8;
         let v = (((112 * rm - 102 * gm - 10 * bm + 128) >> 8) + 128).clamp(16, 240) as u8;
 
         dst[0] = y0;
@@ -904,6 +903,61 @@ pub fn rgba_to_yuy2(rgba: &[u8], yuy2_out: &mut Vec<u8>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn yuy2_keeps_grays_neutral_and_clamps_black_and_white() {
+        let mut out = Vec::new();
+        for level in 0..=255 {
+            rgba_to_yuy2(
+                &[level, level, level, 0, level, level, level, 255],
+                &mut out,
+            );
+            assert_eq!(out.len(), 4);
+            assert_eq!((out[1], out[3]), (128, 128), "gray {level}");
+            assert_eq!(out[0], out[2]);
+            assert!((16..=235).contains(&out[0]));
+            if level == 0 || level == 255 {
+                assert_eq!(out[0], if level == 0 { 16 } else { 235 });
+            }
+        }
+    }
+
+    #[test]
+    fn yuy2_swapping_red_and_blue_swaps_only_the_luma_samples() {
+        let mut out = Vec::new();
+        // Red and blue share the chroma of their mean RGB (127, 0, 127).
+        rgba_to_yuy2(&[255, 0, 0, 255, 0, 0, 255, 255], &mut out);
+        assert_eq!(out, [63, 171, 32, 179]);
+        rgba_to_yuy2(&[0, 0, 255, 255, 255, 0, 0, 255], &mut out);
+        assert_eq!(out, [32, 171, 63, 179]);
+    }
+
+    #[test]
+    fn yuy2_keeps_saturated_colors_in_studio_range() {
+        let mut out = Vec::new();
+        for red in [0, 255] {
+            for green in [0, 255] {
+                for blue in [0, 255] {
+                    rgba_to_yuy2(&[red, green, blue, 255].repeat(2), &mut out);
+                    assert!((16..=235).contains(&out[0]));
+                    assert!((16..=240).contains(&out[1]));
+                    assert!((16..=240).contains(&out[3]));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn yuy2_reuses_the_buffer_and_writes_only_complete_pairs() {
+        let mut out = Vec::with_capacity(128);
+        let capacity = out.capacity();
+        for pixels in [64, 2, 6, 3, 1, 0] {
+            rgba_to_yuy2(&[0, 0, 0, 255].repeat(pixels), &mut out);
+            assert_eq!(out.len(), (pixels / 2) * 4);
+            assert_eq!(out, [16, 128, 16, 128].repeat(pixels / 2));
+            assert_eq!(out.capacity(), capacity);
+        }
+    }
 
     #[test]
     fn gpu_renders_4x3_into_16x9_without_black_bars_and_applies_lut() {
