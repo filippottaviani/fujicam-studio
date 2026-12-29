@@ -151,7 +151,7 @@ export const SdCardPanel = memo(function SdCardPanel() {
 
   return (
     <>
-      <article className="bento-tile inspector-bento-card">
+      <article className="bento-tile inspector-bento-card" aria-busy={busy}>
         <div className="tile-header">
           <h2 className="tile-title">Download Foto (Scheda SD)</h2>
           <span className="field-value">WinUSB / PTP</span>
@@ -176,11 +176,13 @@ export const SdCardPanel = memo(function SdCardPanel() {
         <span className="recipe-meta" title={destDir}>
           Destinazione: {destDir}
         </span>
-        {status && <span className="recipe-meta">{status}</span>}
+        <div role="status" aria-live="polite" className="recipe-meta">
+          {status ?? ""}
+        </div>
       </article>
 
       {items.length > 0 && (
-        <article className="bento-tile inspector-bento-card">
+        <article className="bento-tile inspector-bento-card" aria-busy={busy}>
           <div className="tile-header">
             <h2 className="tile-title">
               File ({selected.size}/{items.length})
@@ -213,7 +215,7 @@ export const SdCardPanel = memo(function SdCardPanel() {
           </div>
 
           {progress && (
-            <div className="download-progress" role="status" aria-live="polite">
+            <div className="download-progress">
               <div className="download-progress-header">
                 <span>
                   {progress.current}/{progress.total} · {progress.filename}
@@ -223,9 +225,11 @@ export const SdCardPanel = memo(function SdCardPanel() {
               <div
                 className="download-progress-track"
                 role="progressbar"
+                aria-label="Avanzamento download scheda SD"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={progress.percent}
+                aria-valuetext={`${progress.current}/${progress.total} - ${progress.filename} - ${progress.percent}% (${formatBytes(progress.bytesDone)} / ${formatBytes(progress.bytesTotal)})`}
               >
                 <div
                   className="download-progress-fill"
@@ -265,6 +269,7 @@ export const SdCardPanel = memo(function SdCardPanel() {
                   <input
                     type="checkbox"
                     checked={checked}
+                    aria-label={`${item.filename} (${item.format_label}, ${formatBytes(item.size_bytes)})`}
                     onChange={() => toggleItem(item.handle)}
                   />
                   <div
@@ -286,7 +291,7 @@ export const SdCardPanel = memo(function SdCardPanel() {
                     {thumbUrl ? (
                       <img
                         src={thumbUrl}
-                        alt={item.filename}
+                        alt=""
                         style={{
                           inlineSize: "100%",
                           blockSize: "100%",

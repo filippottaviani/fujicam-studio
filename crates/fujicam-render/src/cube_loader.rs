@@ -502,4 +502,119 @@ mod tests {
         assert_eq!(parsed.size, 5);
         assert_eq!(parsed.rgba_data, small.rgba_data);
     }
+
+    #[test]
+    fn parse_cube_missing_size_header() {
+        let err = Lut3D::parse_cube_str("TITLE \"NoSize\"\n0.0 0.0 0.0\n").unwrap_err();
+        match err {
+            LutError::Parse(msg) => assert!(msg.contains("LUT_3D_SIZE"), "got: {msg}"),
+            other => panic!("unexpected error: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_cube_invalid_and_out_of_range_size() {
+        for bad in ["abc", "1", "130", "0", "-3"] {
+            let txt = format!("LUT_3D_SIZE {bad}\n");
+            let err = Lut3D::parse_cube_str(&txt).unwrap_err();
+            match err {
+                LutError::Parse(msg) => assert!(msg.contains("LUT_3D_SIZE"), "for {bad}, got: {msg}"),
+                other => panic!("unexpected error for {bad}: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn parse_cube_wrong_row_count() {
+        let too_few = "LUT_3D_SIZE 2\n0 0 0\n1 0 0\n";
+        let err = Lut3D::parse_cube_str(too_few).unwrap_err();
+        match err {
+            LutError::Parse(msg) => {
+                assert!(msg.contains("8") && msg.contains("2"), "got: {msg}");
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+
+        let too_many = "LUT_3D_SIZE 2\n".to_string() + &"0 0 0\n".repeat(9);
+        let err = Lut3D::parse_cube_str(&too_many).unwrap_err();
+        match err {
+            LutError::Parse(msg) => {
+                assert!(msg.contains("8") && msg.contains("9"), "got: {msg}");
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_cube_title_crlf_comments_and_ignored_headers() {
+        let rows = [
+            "0.0 0.0 0.0",
+            "1.0 0.0 0.0",
+            "0.0 1.0 0.0",
+            "1.0 1.0 0.0",
+            "0.0 0.0 1.0",
+            "1.0 0.0 1.0",
+            "0.0 1.0 1.0",
+            "1.0 1.0 1.0",
+        ]
+        .join("\r\n");
+
+        let with_quotes = format!(
+            "# comment\r\n\r\nTITLE \"Quoted Look\"\r\nLUT_1D_SIZE 1024\r\nLUT_3D_INPUT_RANGE 0.0 1.0\r\nLUT_3D_SIZE 2\r\n{rows}\r\n"
+        );
+        let lut = Lut3D::parse_cube_str(&with_quotes).expect("parse CRLF quoted");
+        assert_eq!(lut.title, "Quoted Look");
+        assert_eq!(lut.size, 2);
+        assert_eq!(lut.rgba_data.len(), 8 * 4);
+
+        let unquoted = format!("TITLE Unquoted Look\r\nLUT_3D_SIZE 2\r\n{rows}\r\n");
+        let lut2 = Lut3D::parse_cube_str(&unquoted).expect("parse unquoted");
+        assert_eq!(lut2.title, "Unquoted Look");
+    }
+
+    #[test]
+    fn parse_cube_malformed_rgb_row_reports_line_number() {
+        let missing_channel = "LUT_3D_SIZE 2\n0.0 0.5\n";
+        let err = Lut3D::parse_cube_str(missing_channel).unwrap_err();
+        match err {
+            LutError::Parse(msg) => assert!(msg.contains("riga 2"), "got: {msg}"),
+            other => panic!("unexpected error: {other:?}"),
+        }
+
+        let bad_float = "LUT_3D_SIZE 2\n0.0 nope 1.0\n";
+        let err = Lut3D::parse_cube_str(bad_float).unwrap_err();
+        match err {
+            LutError::Parse(msg) => assert!(msg.contains("riga 2"), "got: {msg}"),
+            other => panic!("unexpected error: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_cube_domain_min_max_and_malformed_vectors() {
+        let scaled = "\
+LUT_3D_SIZE 2
+DOMAIN_MIN 0.0 0.0 0.0
+DOMAIN_MAX 2.0 2.0 2.0
+0.0 0.0 0.0
+2.0 0.0 0.0
+0.0 2.0 0.0
+2.0 2.0 0.0
+0.0 0.0 2.0
+2.0 0.0 2.0
+0.0 2.0 2.0
+2.0 2.0 2.0
+";
+        let lut = Lut3D::parse_cube_str(scaled).expect("parse scaled domain");
+        // Second entry (2,0,0) normalized against max 2.0 -> red 255, green 0, blue 0
+        assert_eq!(&lut.rgba_data[4..8], &[255, 0, 0, 255]);
+        // Last entry (2,2,2) -> white
+        assert_eq!(&lut.rgba_data[28..32], &[255, 255, 255, 255]);
+
+        let bad_domain = "DOMAIN_MIN 0.0 0.0\nLUT_3D_SIZE 2\n";
+        let err = Lut3D::parse_cube_str(bad_domain).unwrap_err();
+        match err {
+            LutError::Parse(msg) => assert!(msg.contains("riga 1"), "got: {msg}"),
+            other => panic!("unexpected error: {other:?}"),
+        }
+    }
 }
