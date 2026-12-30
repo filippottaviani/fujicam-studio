@@ -176,10 +176,16 @@ export const SdCardPanel = memo(function SdCardPanel() {
         <span className="recipe-meta" title={destDir}>
           Destinazione: {destDir}
         </span>
-        <div role="status" aria-live="polite" className="recipe-meta">
-          {status ?? ""}
-        </div>
-      </article>
+           </article>
+
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="recipe-meta"
+      >
+        {status ?? ""}
+      </div>
 
       {items.length > 0 && (
         <article className="bento-tile inspector-bento-card" aria-busy={busy}>
