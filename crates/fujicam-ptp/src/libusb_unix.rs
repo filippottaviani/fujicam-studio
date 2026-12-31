@@ -1,5 +1,6 @@
 #![cfg(any(unix, feature = "libusb"))]
 
+#[cfg(any(target_os = "linux", feature = "libusb"))]
 use crate::protocol::{lookup_fujifilm_model, FUJIFILM_VID};
 use crate::transport::PtpError;
 use crate::DiscoveredCamera;

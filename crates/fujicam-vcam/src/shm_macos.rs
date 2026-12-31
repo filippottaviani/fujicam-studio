@@ -5,7 +5,7 @@ use crate::{
     SHM_SLOT_BYTES, SHM_TOTAL_BYTES, SHM_VERSION, VCAM_STATE_STANDBY, VCAM_STATE_STREAMING,
 };
 use std::fs::{self, File, OpenOptions};
-use std::io::{Seek, SeekFrom};
+use std::io::{Seek, SeekFrom, Write};
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
 use std::sync::atomic::Ordering;
