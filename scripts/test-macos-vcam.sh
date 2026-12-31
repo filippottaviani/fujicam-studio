@@ -21,7 +21,7 @@ fi
 
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
     echo "== Building macOS virtual camera artefacts"
-    OUT_DIR="$OUT_DIR" "$ROOT_DIR/scripts/build-macos-vcam.sh"
+    OUT_DIR="$OUT_DIR" bash "$ROOT_DIR/scripts/build-macos-vcam.sh"
 fi
 
 if [ ! -x "$OFFLINE_BIN" ]; then
