@@ -137,7 +137,7 @@ try fileManager.createDirectory(at: tempDir, withIntermediateDirectories: true)
 defer { try? fileManager.removeItem(at: tempDir) }
 
 let shmPath = tempDir.appendingPathComponent("fujicam_studio_video.shm").path
-let fullFrameBytes = FujiCamConfig.shmMaxWidth * FujiCamConfig.shmMaxHeight * 2
+let fullFrameBytes = Int(FujiCamConfig.shmMaxWidth * FujiCamConfig.shmMaxHeight * 2)
 let dst = UnsafeMutableRawPointer.allocate(byteCount: fullFrameBytes, alignment: 64)
 defer { dst.deallocate() }
 
